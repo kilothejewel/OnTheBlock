@@ -112,11 +112,11 @@ function LibraryProvider({ children }) {
       if (isSaved) {
         await api(`/hotspots/${encodeURIComponent(place.google_place_id)}`, { method: 'DELETE' });
         setSavedHotspots((prev) => prev.filter((h) => h.google_place_id !== place.google_place_id));
-        notify('Removed from saved places.', 'info');
+        notify('Removed from Favorites.', 'info');
       } else {
         const saved = await api('/hotspots/', { method: 'POST', body: place });
         setSavedHotspots((prev) => [...prev, saved]);
-        notify(`Saved ${place.name}.`);
+        notify(`Added ${place.name} to Favorites.`);
       }
     } catch (err) {
       reportError(err, isSaved ? "Couldn't remove that place." : "Couldn't save that place.");
@@ -129,7 +129,7 @@ function LibraryProvider({ children }) {
     try {
       await api(`/itineraries/${id}`, { method: 'DELETE' });
       setSavedItineraries((prev) => prev.filter((i) => i.id !== id));
-      notify('Trip deleted.', 'info');
+      notify('Plan deleted.', 'info');
       return true;
     } catch (err) {
       reportError(err, "Couldn't delete this trip. Please try again.");
@@ -237,7 +237,7 @@ function PlanningProvider({ children }) {
         {
           day,
           time: period.time,
-          activity: 'Saved spot',
+          activity: 'Favorite spot',
           location: place.name,
           address: place.address,
           google_place_id: place.google_place_id,
@@ -245,7 +245,7 @@ function PlanningProvider({ children }) {
           longitude: place.longitude,
           price_level: place.price_level,
           verified: true,
-          description: place.types ? `One of your saved places (${place.types.replace(/_/g, ' ')}).` : 'One of your saved places.',
+          description: place.types ? `One of your Favorites (${place.types.replace(/_/g, ' ')}).` : 'One of your Favorites.',
         },
       ],
     });
@@ -261,7 +261,7 @@ function PlanningProvider({ children }) {
       const saved = await api('/itineraries/', { method: 'POST', body: previewItinerary });
       addTrip(saved);
       setPreviewItinerary(null);
-      notify('Saved to Trips.');
+      notify('Saved to History.');
       return saved;
     } catch (err) {
       reportError(err, "Couldn't save this plan. Please try again.");

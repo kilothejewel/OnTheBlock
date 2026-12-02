@@ -52,11 +52,11 @@ export default function PlaceCard({ place, isSaved, onToggleSave }) {
             type="button"
             className={isSaved ? 'btn btn--accent-outline' : 'btn btn--primary'}
             aria-pressed={isSaved}
-            aria-label={isSaved ? `Saved. Remove ${place.name} from saved places` : `Save ${place.name}`}
+            aria-label={isSaved ? `In Favorites. Remove ${place.name} from Favorites` : `Add ${place.name} to Favorites`}
             onClick={() => onToggleSave(place)}
           >
             <Heart size={16} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} />
-            {isSaved ? 'Saved' : 'Save'}
+            {isSaved ? 'Favorite' : 'Add to Favorites'}
           </button>
         </div>
       </div>

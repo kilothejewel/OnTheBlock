@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useParams } from 'react-router';
 import { loadStoredSession } from './lib/session';
 import { AppProviders } from './state/providers';
 import AuthPage from './pages/AuthPage';
@@ -6,8 +6,14 @@ import Layout, { RequireAuth } from './pages/Layout';
 import { DiscoverPage, NotFoundPage, PlanPage, SavedPage, TripPage, TripsPage } from './pages/Pages';
 
 // Every screen has a URL. Discover and the planner are open to everyone; the
-// account screens (Trips, Saved) send signed-out visitors to /login and back.
+// account screens (History, Favorites) send signed-out visitors to /login and back.
+// The old /trips and /saved addresses redirect, so saved links keep working.
 // Each screen's state lives in state/providers.jsx, not here.
+function OldTripLink() {
+  const { id } = useParams();
+  return <Navigate to={`/history/${id}`} replace />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -19,10 +25,13 @@ export function AppRoutes() {
         <Route path="plan" element={<PlanPage />} />
         <Route path="plan/:city" element={<PlanPage />} />
         <Route element={<RequireAuth />}>
-          <Route path="trips" element={<TripsPage />} />
-          <Route path="trips/:id" element={<TripPage />} />
-          <Route path="saved" element={<SavedPage />} />
+          <Route path="history" element={<TripsPage />} />
+          <Route path="history/:id" element={<TripPage />} />
+          <Route path="favorites" element={<SavedPage />} />
         </Route>
+        <Route path="trips" element={<Navigate to="/history" replace />} />
+        <Route path="trips/:id" element={<OldTripLink />} />
+        <Route path="saved" element={<Navigate to="/favorites" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
