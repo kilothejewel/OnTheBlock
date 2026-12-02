@@ -22,6 +22,21 @@ A city goes from `beta` to `live` only once it passes the quality gate (SA4).
 - Real URLs in the web app with React Router (#23), and Vitest for the web (#25).
 - Opening hours checked on the city's clock (#37), the free-quota guard (#121), the SA city registry (#85) and the Interest taxonomy (#86).
 
+## Redesign (decided 2 Dec 2026)
+
+The app becomes four tabs, **Discover · Plan · History · Favorites**, with an admin portal at `/admin`. The chat planner comes first; everything else waits until a typed request reliably returns a correct Plan.
+
+| Milestone | What |
+|---|---|
+| R1 · Quick fixes | Empty search and Plan fields, one city chip in the top bar, Trips → History, Saved → Favorites |
+| SA2 additions | Conversation state machine with a review step, answers to questions about places from an evidence pack, a fallback ladder for what the bot can't answer |
+| R2 · History and Favorites | Past chats in History; Favorites on catalogue place IDs with notes and Been here |
+| R3 · Admin portal | Roles and audit log, dashboard, places editor, trending and cities, reports and moderation, Cloudinary uploads |
+| R4 · Profile and experiences | Profiles, experiences with photos and a 3-point rating (private or public), the place page |
+| R5 · Discover feed | A photo grid per city built on experiences, plus questions and replies on places |
+
+Later: multi-day Plans (one Plan per day with a shared budget).
+
 ## Being retired
 
 Once the chat planner and save-by-draft-id ship (#100, #101, #103), the v1 form planner goes (#118):
@@ -31,7 +46,7 @@ Once the chat planner and save-by-draft-id ship (#100, #101, #103), the v1 form 
 - the form, duration and Budget-tier controls in `PlannerView.jsx`
 - OpenAI, replaced by free-tier models behind one `LLMClient`
 
-Old saved Plans stay readable, labelled as an older format. Discover and Saved places stay.
+Old saved Plans stay readable, labelled as an older format. Discover stays; Saved places become Favorites and Trips becomes History.
 
 ## Later ideas
 
