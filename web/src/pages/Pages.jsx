@@ -33,6 +33,7 @@ export function DiscoverPage() {
       searchQuery={planning.searchQuery}
       setSearchQuery={planning.setSearchQuery}
       onSearch={requireSignIn((e) => { if (e) e.preventDefault(); planning.search(); })}
+      onPickCategory={requireSignIn((category) => { planning.setSearchQuery(category); planning.search(category); })}
       searchLoading={planning.searchLoading}
       searchError={planning.searchError}
       onRetry={() => planning.search()}

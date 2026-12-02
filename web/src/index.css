@@ -288,6 +288,8 @@ a.sr-only:focus {
 
 /* Chips */
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-row--center { justify-content: center; margin-top: 16px; }
+.planner__hint { margin: 0; font-size: 14px; text-align: center; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 36px; padding: 0 14px;

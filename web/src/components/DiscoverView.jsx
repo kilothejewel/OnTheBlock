@@ -19,7 +19,10 @@ function SkeletonCard() {
   );
 }
 
-export default function DiscoverView({ city, onCityChange, onRequestCity, searchQuery, setSearchQuery, onSearch, searchLoading, searchError, onRetry, places, savedHotspots, onToggleSave }) {
+// Quick starts on the empty Discover screen: tapping one searches for it.
+const DISCOVER_CATEGORIES = ['Food', 'Coffee', 'Nightlife', 'Nature', 'Beaches'];
+
+export default function DiscoverView({ city, onCityChange, onRequestCity, searchQuery, setSearchQuery, onSearch, onPickCategory, searchLoading, searchError, onRetry, places, savedHotspots, onToggleSave }) {
   const savedIds = new Set(savedHotspots.map((h) => h.google_place_id));
   const cityName = cityBySlug(useCities(), city)?.name;
   const isDemo = places.length > 0 && places.every((p) => isDemoPlaceId(p.google_place_id));
@@ -64,8 +67,20 @@ export default function DiscoverView({ city, onCityChange, onRequestCity, search
       ) : searchError ? (
         <RetryPanel message={searchError.message} onRetry={onRetry} busy={searchLoading} />
       ) : places.length === 0 ? (
-        <EmptyState icon={Compass} title="Start with a search">
-          Try a type of place in {cityName}, like “brunch spots” or “rooftop bars”.
+        <EmptyState
+          icon={Compass}
+          title={`What are you in the mood for in ${cityName || 'the city'}?`}
+          action={(
+            <div className="chip-row chip-row--center" role="group" aria-label="Popular searches">
+              {DISCOVER_CATEGORIES.map((category) => (
+                <button key={category} type="button" className="chip" onClick={() => onPickCategory(category)}>
+                  {category}
+                </button>
+              ))}
+            </div>
+          )}
+        >
+          Search for anything, or start with one of these.
         </EmptyState>
       ) : (
         <>
