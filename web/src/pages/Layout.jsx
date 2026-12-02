@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { BottomNav, Footer, TopBar } from '../components/AppShell';
 import { useLibrary, useSession, useToast } from '../state/contexts';
+import { useCityControl } from '../state/useCityControl';
 
 // The tab a path belongs to: /trips/12 is the Trips tab.
 function tabOf(pathname) {
@@ -24,6 +25,7 @@ export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const tab = tabOf(location.pathname);
+  const cityControl = useCityControl();
 
   // Each new screen starts at the top, as the tabs did.
   useEffect(() => {
@@ -46,6 +48,7 @@ export default function Layout() {
         username={signedIn ? username : ''}
         onLogout={handleLogout}
         onLogin={() => navigate('/login', { state: { from: location } })}
+        cityControl={cityControl}
       />
       <main id="main" className="page" key={tab}>
         <Outlet />

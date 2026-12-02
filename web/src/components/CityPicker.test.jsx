@@ -158,6 +158,13 @@ describe('the search box', () => {
 });
 
 describe('in the app', () => {
+  // The app-wide city lives in the top bar, labelled "City" (#166).
+  async function cityBox() {
+    const input = await screen.findByRole('combobox', { name: 'City' });
+    await vi.waitFor(() => expect(input.value).toBe('Cape Town'));
+    return input;
+  }
+
   function Where() {
     return <output data-testid="where">{useLocation().pathname}</output>;
   }
@@ -178,16 +185,26 @@ describe('in the app', () => {
 
   it('choosing a city on the planner opens /plan/{city}', async () => {
     renderApp('/plan');
-    const input = await box();
+    const input = await cityBox();
     type(input, 'Joburg');
     key(input, 'Enter');
     expect(screen.getByTestId('where').textContent).toBe('/plan/johannesburg');
     await vi.waitFor(() => expect(input.value).toBe('Johannesburg'));
   });
 
+  it('choosing a city on Discover switches the city and stays on Discover', async () => {
+    renderApp('/discover');
+    const input = await cityBox();
+    type(input, 'Joburg');
+    key(input, 'Enter');
+    expect(screen.getByTestId('where').textContent).toBe('/discover');
+    await vi.waitFor(() => expect(input.value).toBe('Johannesburg'));
+    expect(screen.getAllByRole('combobox', { name: 'City' })).toHaveLength(1);
+  });
+
   it('/plan/{city} plans in that city, and an unknown one goes back to /plan', async () => {
     renderApp('/plan/pretoria');
-    await vi.waitFor(() => expect(screen.getByRole('combobox', { name: 'Where?' }).value).toBe('Pretoria'));
+    await vi.waitFor(() => expect(screen.getByRole('combobox', { name: 'City' }).value).toBe('Pretoria'));
     cleanup();
     renderApp('/plan/atlantis');
     await vi.waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/plan'));
@@ -197,7 +214,7 @@ describe('in the app', () => {
     resetCities();
     const calls = fakeApi({ 'GET /cities': [200, CITIES], 'GET /hotspots/': [200, []], 'GET /itineraries/': [200, []], 'POST /city-requests': [201, { id: 1, text: 'Hermanus', created_at: '2026-11-16T20:00:00' }] });
     renderApp('/plan');
-    const input = await box();
+    const input = await cityBox();
     type(input, 'Hermanus');
     fireEvent.click(screen.getByRole('button', { name: 'Request this city' }));
     expect(await screen.findByText("Thanks, we've noted Hermanus.")).toBeTruthy();
@@ -206,7 +223,7 @@ describe('in the app', () => {
 
   it('signed out, "Request this city" asks you to sign in first', async () => {
     renderApp('/plan', { token: '', username: '' });
-    const input = await box();
+    const input = await cityBox();
     type(input, 'Hermanus');
     fireEvent.click(screen.getByRole('button', { name: 'Request this city' }));
     await vi.waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/login'));

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Compass, Sparkles, CalendarDays, Heart, LogIn, LogOut } from 'lucide-react';
 import Logo from './Logo';
+import CityPicker from './CityPicker';
 
 // id is the first part of the tab's path (/trips/12 is the Trips tab).
 const TABS = [
@@ -54,7 +55,8 @@ function AccountMenu({ username, onLogout }) {
 }
 
 // onNavigate(path). Without a username (signed out) it offers Log in instead of the account menu.
-export function TopBar({ activeTab, onNavigate, savedCount, username, onLogout, onLogin }) {
+// cityControl: { city, onCityChange, onRequestCity } for the app-wide city (#166).
+export function TopBar({ activeTab, onNavigate, savedCount, username, onLogout, onLogin, cityControl }) {
   return (
     <header className="topbar">
       <div className="topbar__inner">
@@ -65,6 +67,17 @@ export function TopBar({ activeTab, onNavigate, savedCount, username, onLogout, 
         >
           <Logo />
         </a>
+        {cityControl && (
+          <div className="topbar__city">
+            <span className="sr-only" id="topbar-city-label">City</span>
+            <CityPicker
+              value={cityControl.city}
+              onChange={cityControl.onCityChange}
+              onRequestCity={cityControl.onRequestCity}
+              labelledBy="topbar-city-label"
+            />
+          </div>
+        )}
         <nav className="topnav" aria-label="Main">
           {TABS.map(({ id, path, label, Icon }) => (
             <button
