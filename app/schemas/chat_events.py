@@ -121,6 +121,14 @@ class PlanDoneEvent(_Event):
     notes: List[str] = []
 
 
+class PlanChangeEvent(_Event):
+    """Before a changed Plan's Stops: what changed, and the version Undo goes back to (#102)."""
+
+    type: Literal["plan.change"] = "plan.change"
+    summary: str
+    previous_version_id: str
+
+
 class AnswerEvent(_Event):
     type: Literal["answer"] = "answer"
     text: str
@@ -133,7 +141,11 @@ class ErrorEvent(_Event):
     retryable: bool = False
 
 
-ChatEvent = Union[StatusEvent, BriefEvent, MessageEvent, StopEvent, PlanDoneEvent, AnswerEvent, ErrorEvent]
+ChatEvent = Union[StatusEvent, BriefEvent, MessageEvent, StopEvent, PlanChangeEvent, PlanDoneEvent, AnswerEvent, ErrorEvent]
+
+
+class RevertIn(BaseModel):
+    version_id: str
 
 
 class ChatEventStream(BaseModel):

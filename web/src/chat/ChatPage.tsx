@@ -279,6 +279,14 @@ export default function ChatPage() {
         ) : (
           <div className="plan-panel__body">
             <h2 className="plan-panel__title">{chat.plan?.title || 'Your plan'}</h2>
+            {chat.change && (
+              <div className="plan-change" role="status">
+                <span>{chat.change.summary}</span>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => void chat.undo()} disabled={chat.busy}>
+                  <RotateCcw size={14} aria-hidden="true" /> Undo
+                </button>
+              </div>
+            )}
             <p className={`plan-panel__total ${overBudget(sum, budget) ? 'plan-panel__total--over' : ''}`}>
               {totalLine(sum, currency, budget)}{sum.max > 0 ? ' per person' : ''}
             </p>

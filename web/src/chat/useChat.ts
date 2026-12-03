@@ -1,7 +1,7 @@
 // The chat page's state (#103): one chat per city, kept across refreshes.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
-import { createChat, getChat, sendMessage } from './chatApi';
+import { createChat, getChat, revertPlan, sendMessage } from './chatApi';
 import type { ChatDetail, ChatEvent, Chip, MessageIn, PlanDoneEvent, Stop, StoredPlan } from './types';
 
 export interface Line {
@@ -88,6 +88,7 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
   const [error, setError] = useState<ChatError | null>(null);
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [change, setChange] = useState<{ summary: string; previousVersionId: string } | null>(null);
   const lastBody = useRef<MessageIn | null>(null);
   const freshPlan = useRef(false);
   const abort = useRef<AbortController | null>(null);
@@ -159,6 +160,9 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
           setStops((ss) => [...ss, event.stop]);
         }
         break;
+      case 'plan.change':
+        setChange({ summary: event.summary, previousVersionId: event.previous_version_id });
+        break;
       case 'plan.done': {
         const { type: _type, ...rest } = event;
         void _type;
@@ -185,6 +189,7 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
     setError(null);
     setChips([]);
     setStatus(null);
+    setChange(null);
     freshPlan.current = true;
     setLines((ls) => [...ls, { id: nextId(), role: 'user', text: shown }]);
     abort.current?.abort();
@@ -238,6 +243,23 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
     }
   }, [send]);
 
+  /** Undo the last change: the previous Plan version comes back, and the page reloads the chat. */
+  const undo = useCallback(async () => {
+    if (!change || busy || !chat) return;
+    setBusy(true);
+    try {
+      const token = await getToken();
+      await revertPlan(token, chat.id, change.previousVersionId);
+      setChange(null);
+      load(await getChat(token, chat.id));
+    } catch (err) {
+      const e = err as ApiError;
+      setError({ code: e.code || 'undo', message: e.message || "Couldn't undo that. Please try again.", retryable: false });
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, change, chat, getToken, load]);
+
   const startOver = useCallback(() => {
     abort.current?.abort();
     remember(city, '');
@@ -248,9 +270,10 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
     setChips([]);
     setError(null);
     setBrief({ city });
+    setChange(null);
   }, [city]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  return { chat, lines, status, brief, chips, stops, plan, error, busy, demo, send, retry, startOver };
+  return { chat, lines, status, brief, chips, stops, plan, error, busy, demo, change, send, retry, undo, startOver };
 }

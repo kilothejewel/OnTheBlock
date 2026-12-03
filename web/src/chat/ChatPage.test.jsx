@@ -170,6 +170,36 @@ describe('the chat planner', () => {
     expect(save.auth).toBe(ACCOUNT);
   });
 
+  it('shows what a change did, and Undo brings the previous Plan back', async () => {
+    const changed = sse([
+      { type: 'plan.change', summary: 'Swapped Kloof Street House for Mzoli\'s Place.', previous_version_id: 'pv-1' },
+      { type: 'plan.stop', stop: STOP(1, 'Kirstenbosch') },
+      { type: 'plan.stop', stop: STOP(2, "Mzoli's Place") },
+      { type: 'plan.done', plan_version_id: 'pv-2', title: 'A green day in Cape Town', total_min: 160, total_max: 240, currency: 'ZAR', notes: [] },
+      { type: 'message', text: 'Happy with this plan, or want to change something?', chips: [] },
+    ]);
+    const restored = { ...CHAT, state: 'reviewing', plan_versions: [{ id: 'pv-3', brief_version: 3, created_at: '2026-12-03T09:00:00', trace_id: null,
+      data: { intro: 'A green day in Cape Town', total_min: 260, total_max: 390, notes: [], stops: [
+        { slot_id: 's1', slot_kind: 'activity', day: 1, start_time: '09:00', end_time: '12:00', title: 'Kirstenbosch', description: 'Gardens.', badges: [] },
+        { slot_id: 's2', slot_kind: 'lunch', day: 1, start_time: '13:00', end_time: '14:30', title: 'Kloof Street House', description: 'Lunch.', badges: [] }] } }] };
+    const calls = fakeApi({ ...BASE,
+      'POST /chats/chat-1/messages': ({ body }) => [200, body.action ? changed : PLAN_STREAM, 'text/event-stream'],
+      'POST /chats/chat-1/revert': [201, { id: 'pv-3' }],
+      'GET /chats/chat-1': [200, restored] });
+    renderAt('/chat/cape-town');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Make it cheaper' }));
+    expect(await screen.findByText("Swapped Kloof Street House for Mzoli's Place.")).toBeTruthy();
+    expect(screen.getByRole('heading', { name: "Mzoli's Place" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /undo/i }));
+
+    expect(await screen.findByRole('heading', { name: 'Kloof Street House' })).toBeTruthy();
+    expect(calls.find((c) => c.key === 'POST /chats/chat-1/revert').body).toEqual({ version_id: 'pv-1' });
+    expect(screen.queryByText("Swapped Kloof Street House for Mzoli's Place.")).toBeNull();
+  });
+
   it('limits a message to 500 characters', async () => {
     fakeApi(BASE);
     renderAt('/chat/cape-town');

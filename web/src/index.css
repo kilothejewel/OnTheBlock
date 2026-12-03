@@ -1055,3 +1055,4 @@ body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + e
   }
   .plan-panel__handle { display: none; }
 }
+.plan-change { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--text); font-size: 14px; }

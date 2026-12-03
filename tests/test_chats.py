@@ -170,4 +170,4 @@ def test_the_openapi_schema_documents_every_event(client):
     schema = client.get("/api/v1/openapi.json").json()
     stream = schema["components"]["schemas"]["ChatEventStream"]
     refs = {item["$ref"].rsplit("/", 1)[-1] for item in stream["properties"]["event"]["oneOf"]}
-    assert refs == {"StatusEvent", "BriefEvent", "MessageEvent", "StopEvent", "PlanDoneEvent", "AnswerEvent", "ErrorEvent"}
+    assert refs == {"StatusEvent", "BriefEvent", "MessageEvent", "StopEvent", "PlanChangeEvent", "PlanDoneEvent", "AnswerEvent", "ErrorEvent"}

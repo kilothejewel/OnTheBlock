@@ -170,6 +170,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chats/{chat_id}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revert Plan
+         * @description Undo (#102): an earlier Plan version of this chat becomes the latest again, exactly as it was.
+         */
+        post: operations["revert_plan_api_v1_chats__chat_id__revert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chats/{chat_id}/messages": {
         parameters: {
             query?: never;
@@ -720,7 +740,7 @@ export interface components {
          */
         ChatEventStream: {
             /** Event */
-            event: components["schemas"]["StatusEvent"] | components["schemas"]["BriefEvent"] | components["schemas"]["MessageEvent"] | components["schemas"]["StopEvent"] | components["schemas"]["PlanDoneEvent"] | components["schemas"]["AnswerEvent"] | components["schemas"]["ErrorEvent"];
+            event: components["schemas"]["StatusEvent"] | components["schemas"]["BriefEvent"] | components["schemas"]["MessageEvent"] | components["schemas"]["StopEvent"] | components["schemas"]["PlanChangeEvent"] | components["schemas"]["PlanDoneEvent"] | components["schemas"]["AnswerEvent"] | components["schemas"]["ErrorEvent"];
         };
         /** ChatMessageOut */
         ChatMessageOut: {
@@ -1088,6 +1108,26 @@ export interface components {
             /** Attribution Url */
             attribution_url?: string | null;
         };
+        /**
+         * PlanChangeEvent
+         * @description Before a changed Plan's Stops: what changed, and the version Undo goes back to (#102).
+         */
+        PlanChangeEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "plan.change";
+            /** Summary */
+            summary: string;
+            /** Previous Version Id */
+            previous_version_id: string;
+        };
         /** PlanDoneEvent */
         PlanDoneEvent: {
             /**
@@ -1146,6 +1186,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** RevertIn */
+        RevertIn: {
+            /** Version Id */
+            version_id: string;
         };
         /**
          * SavedStop
@@ -1735,6 +1780,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revert_plan_api_v1_chats__chat_id__revert_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevertIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanVersionOut"];
                 };
             };
             /** @description Validation Error */
