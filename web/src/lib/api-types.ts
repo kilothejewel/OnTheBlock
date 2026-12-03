@@ -539,7 +539,7 @@ export interface components {
             /** Area */
             area?: string | null;
             /** Date */
-            date?: null;
+            date?: string | null;
             /** Start Time */
             start_time?: string | null;
             /** End Time */
