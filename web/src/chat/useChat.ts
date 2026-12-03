@@ -4,11 +4,36 @@ import { ApiError } from '../lib/api';
 import { createChat, getChat, revertPlan, sendMessage } from './chatApi';
 import type { ChatDetail, ChatEvent, Chip, MessageIn, PlanDoneEvent, Stop, StoredPlan } from './types';
 
+export interface Source {
+  label: string;
+  url?: string | null;
+  at?: string; // when we heard it, for "Google, checked 14:02"
+}
+
+export interface Action {
+  kind: 'website' | 'call' | 'maps' | 'ask_else' | 'retry' | 'plan';
+  label: string;
+  url?: string | null;
+}
+
 export interface Line {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  kind?: 'answer' | 'error';
+  kind?: 'answer' | 'fallback' | 'error';
+  place?: string | null;
+  sources?: Source[];
+  actions?: Action[];
+  level?: number;
+}
+
+const clock = () => new Date().toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** A stored message as a Line: answers and fallbacks keep their sources and buttons (#171). */
+export function lineFromMessage(m: { id: number; role: 'user' | 'assistant'; content: string; kind?: string; meta?: Record<string, unknown> | null }): Line {
+  const meta = (m.meta ?? {}) as { sources?: Source[]; actions?: Action[]; level?: number; place?: string };
+  const kind = m.kind === 'answer' || m.kind === 'fallback' ? m.kind : undefined;
+  return { id: `m${m.id}`, role: m.role, text: m.content, kind, place: meta.place, sources: meta.sources, actions: meta.actions, level: meta.level };
 }
 
 export interface ChatError {
@@ -98,7 +123,7 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
   const load = useCallback((detail: ChatDetail) => {
     setChat(detail);
     setBrief(detail.brief ?? { city });
-    setLines((detail.messages ?? []).map((m) => ({ id: `m${m.id}`, role: m.role, text: m.content })));
+    setLines((detail.messages ?? []).map(lineFromMessage));
     const latest = [...(detail.plan_versions ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at)).pop();
     if (latest) {
       setStops(storedStops(latest.data));
@@ -170,9 +195,23 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
         setStatus(null);
         break;
       }
-      case 'answer':
-        setLines((ls) => [...ls, { id: nextId(), role: 'assistant', text: event.text, kind: 'answer' }]);
+      case 'answer': {
+        const at = clock();
+        setLines((ls) => [...ls, {
+          id: nextId(), role: 'assistant', text: event.text, kind: 'answer', place: event.place,
+          sources: (event.sources ?? []).map((s) => ({ ...s, at })),
+          actions: (event.links ?? []).map((l) => ({ kind: l.url.startsWith('tel:') ? 'call' : l.label === 'Google Maps' ? 'maps' : 'website', label: l.label, url: l.url })),
+        }]);
         break;
+      }
+      case 'fallback': {
+        const at = clock();
+        setLines((ls) => [...ls, {
+          id: nextId(), role: 'assistant', text: event.text, kind: 'fallback', place: event.place, level: event.level,
+          sources: (event.sources ?? []).map((s) => ({ ...s, at })), actions: (event.actions ?? []) as Action[],
+        }]);
+        break;
+      }
       case 'error':
         setError({ code: event.code, message: event.message, retryable: event.retryable ?? false });
         setLines((ls) => [...ls, { id: nextId(), role: 'assistant', text: event.message, kind: 'error' }]);

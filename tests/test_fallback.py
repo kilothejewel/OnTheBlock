@@ -35,15 +35,25 @@ async def ask(question, chain=RULES):
 async def test_level_1_an_answer_with_its_sources():
     result = await ask("What time does Kirstenbosch close?")
     assert result.fallback is None and "7:00 PM" in result.text
-    assert {e.label for e in result.evidence} == {"Google Maps (today)", "Your plan"}
+    assert {e.label for e in result.evidence} == {"Google Maps (today)"}
 
 
 async def test_level_2_partial_says_what_it_knows_and_what_it_couldnt_confirm():
-    result = await ask("When does Tjing Tjing Rooftop Bar open and how much is it?")
+    items, lives = eval_plan()
+    item = items[0]
+    item.cost = None  # no cost estimate for Kirstenbosch this time
+    evidence = evidence_for(item, brief(), lives[0])
+    result = await answer("What time does Kirstenbosch close and how much is it?", item, evidence,
+                          links=links_for(item, lives[0], MAPS), llm=RULES)
     assert result.fallback.level == 2
-    assert result.text.startswith("Here's what I know: Your plan has you at Tjing Tjing Rooftop Bar from 20:00.")
-    assert "I couldn't confirm the prices" in result.text
-    assert [a["kind"] for a in result.fallback.actions] == ["maps", "ask_else"]
+    assert result.text.startswith("Here's what I know: Opening hours: Monday: 8:00 AM – 7:00 PM")
+    assert result.text.endswith("I couldn't confirm the prices, so check with them directly.")
+    assert [a["kind"] for a in result.fallback.actions] == ["website", "call", "maps", "ask_else"]
+
+
+async def test_when_youll_be_there_is_not_when_its_open():
+    result = await ask("What time does Tjing Tjing Rooftop Bar close?")
+    assert result.fallback.level == 3  # no live hours: the Plan's own time doesn't answer it
 
 
 async def test_level_3_cant_say_offers_website_call_maps_and_ask_something_else():

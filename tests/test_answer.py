@@ -189,7 +189,9 @@ def test_live_checks_for_questions_stop_at_the_guest_cap(client, plan_in_chat, m
     chat_id, headers = plan_in_chat
     CountingLive.calls = 0
     monkeypatch.setattr(chats_router, "LiveChecks", CountingLive)
+    kinds = []
     for _ in range(5):
         stream = events(client.post(f"/api/v1/chats/{chat_id}/messages", json={"content": "What time does Kirstenbosch close?"}, headers=headers))
-        assert "answer" in dict(stream)
+        kinds.append("answer" if "answer" in dict(stream) else dict(stream)["fallback"]["level"])
     assert CountingLive.calls == 3  # OTB_ANSWER_LIVE_CHECKS_PER_CHAT_GUEST
+    assert kinds == ["answer", "answer", "answer", 3, 3]  # past the cap, no live hours: an honest "won't guess"

@@ -1046,7 +1046,13 @@ body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + e
 .stop__maps { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
 .leg { display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 62px; font-size: 13px; color: var(--text-2); }
 
+/* On a phone, once the Plan's sheet handle shows, the input sits above it. */
+.chat-page:has(.plan-panel--ready) { padding-bottom: 136px; }
+.chat-page:has(.plan-panel--ready) .chat-input { bottom: calc(var(--bottomnav-h) + 64px); }
+
 @media (min-width: 900px) {
+  .chat-page:has(.plan-panel--ready) { padding-bottom: 0; }
+  .chat-page:has(.plan-panel--ready) .chat-input { bottom: 16px; }
   .chat-page { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); align-items: start; padding-bottom: 0; }
   .chat-input { bottom: 16px; }
   .plan-panel, .plan-panel:not(.plan-panel--ready) {
@@ -1056,3 +1062,13 @@ body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + e
   .plan-panel__handle { display: none; }
 }
 .plan-change { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--text); font-size: 14px; }
+.bubble__text { margin: 0; }
+.bubble--answer, .bubble--fallback { display: grid; gap: 8px; }
+.bubble--urgent { border: 2px solid var(--danger); background: var(--accent-soft); }
+.bubble__icon { color: var(--danger); }
+.bubble__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bubble__actions .btn { text-decoration: none; }
+.source-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.source-chip { padding: 2px 8px; border-radius: var(--radius-full); background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 600; }
+.source-chip a { color: inherit; }
+.chat-hint { margin: 4px 0 0; color: var(--text-2); font-size: 13px; }
