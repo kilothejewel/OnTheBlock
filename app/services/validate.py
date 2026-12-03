@@ -41,7 +41,7 @@ from app.services.legs import is_night, plan_legs
 from app.services.llm import LLMChain, RulesLLMClient
 from app.services.llm import llm as default_llm
 from app.services.retrieval import LiveDetails
-from app.services.scoring import Scored, post_check
+from app.services.scoring import Scored, km_between, post_check
 from app.services.sun import sunset
 
 log = logging.getLogger(__name__)
@@ -202,6 +202,7 @@ class _Repair:
         self.plan, self.brief, self.live, self.llm = plan, brief, live, llm
         self.cache: Dict[int, LiveDetails] = {}
         self.tried: Dict[int, Set[int]] = {s.slot_index: {s.place.place_id} for s in plan.stops}
+        self.rejected: Set[int] = set()  # places that broke a rule (closed, low rating, …): never offered again
         self.compose_retry_used = False
         self.notes: List[str] = []
         self.dropped: List[int] = []
@@ -232,10 +233,30 @@ class _Repair:
         self.plan.stops.sort(key=lambda s: s.slot_index)
         self.plan.legs = plan_legs(self.plan.stops, self.brief)
 
-    def _options(self, stop: PlanStop) -> List[Scored]:
+    def _options(self, stop: PlanStop, retry_tried: bool = False) -> List[Scored]:
+        """Other places for the Stop's Slot, best first. Ones tried before only come back for the budget."""
         used = {s.place.place_id for s in self.plan.stops if s is not stop}
         tried = self.tried.setdefault(stop.slot_index, set())
-        return [a for a in stop.alternatives if a.candidate.place_id not in used and a.candidate.place_id not in tried]
+        fresh = [a for a in stop.alternatives if a.candidate.place_id not in used | self.rejected | tried]
+        if not retry_tried:
+            return fresh
+        again = [a for a in stop.alternatives if a.candidate.place_id in tried and a.candidate.place_id not in used | self.rejected]
+        return fresh + again
+
+    def _pick(self, stop: PlanStop, options: List[Scored]) -> Scored:
+        """The best option that keeps the Plan within budget; if none does, the cheapest one."""
+        budget = self.brief.budget_per_person()
+        if budget is None:
+            return options[0]
+        _, high, _ = totals(self.plan)
+        current = stop.cost.max or 0
+
+        def after(option: Scored) -> int:
+            cost = self._cost(stop, option)
+            return high - current + (cost.max if cost.known else 0)
+
+        fitting = [o for o in options if after(o) <= budget]
+        return fitting[0] if fitting else min(options, key=after)
 
     async def swap(self, stop: PlanStop, scored: Scored) -> PlanStop:
         """Put `scored` in the Stop's Slot, with copy from one LLM retry or the rules template."""
@@ -265,13 +286,17 @@ class _Repair:
             return await self.fix_budget(issue)
         if issue.stop is None or issue.stop >= len(self.plan.stops):
             return False
+        if issue.code == "too_far" and issue.stop > 0:
+            issue = Issue(issue.code, self._outlier(issue.stop - 1, issue.stop), issue.detail)
         stop = self.plan.stops[issue.stop]
         if issue.code == "after_sunset":  # a time problem: another place doesn't move the sunset
             self.drop(stop, issue.code)
             return True
+        if issue.code in ("closed", "rating_low", "wrong_match", "night_area", "duplicate"):
+            self.rejected.add(stop.place.place_id)
         options = self._options(stop)
         if options:
-            await self.swap(stop, options[0])
+            await self.swap(stop, self._pick(stop, options))
         else:
             self.drop(stop, issue.code)
         return True
@@ -287,20 +312,39 @@ class _Repair:
                 self.drop(stop, "over_budget")
             return True
         # The most expensive Stop with a cheaper option goes first; free places first on a tiny budget.
+        # A place the user asked for by name is kept.
         for stop in sorted(self.plan.stops, key=lambda s: -(s.cost.max or 0)):
-            if not stop.cost.known or stop.cost.max == 0:
+            if not stop.cost.known or stop.cost.max == 0 or self._asked_for(stop):
                 continue
-            cheaper = [a for a in self._options(stop) if self._cost(stop, a).known and self._cost(stop, a).max < stop.cost.max]
+            cheaper = [a for a in self._options(stop, retry_tried=True)
+                       if self._cost(stop, a).known and self._cost(stop, a).max < stop.cost.max]
             if cheaper:
                 if self._tiny_budget():  # free places first, then the cheapest
                     cheaper.sort(key=lambda a: (self._cost(stop, a).max, -a.score))
                 await self.swap(stop, cheaper[0])
                 return True
-        optional = [s for s in self.plan.stops if not s.slot.required]
+        optional = [s for s in self.plan.stops if not s.slot.required and not self._asked_for(s)]
         if optional:
             self.drop(min(optional, key=self._weight), "over_budget")
             return True
+        # Still over: drop the priciest paid Stop the user didn't ask for, keeping at least one.
+        paid = [s for s in self.plan.stops if s.cost.known and s.cost.max and not self._asked_for(s)]
+        if paid and len(self.plan.stops) > 1:
+            self.drop(max(paid, key=lambda s: (s.cost.max, -self._weight(s))), "over_budget")
+            return True
         return False
+
+    def _asked_for(self, stop: PlanStop) -> bool:
+        wanted = [w.strip().lower() for w in self.brief.must_include if w.strip()]
+        return any(w in stop.place.name.lower() for w in wanted)
+
+    def _outlier(self, a: int, b: int) -> int:
+        """Of a too-long leg's two ends, the Stop farther from the rest of the day: that's the one to move."""
+        def spread(i: int) -> float:
+            here = self.plan.stops[i].place
+            others = [s.place for j, s in enumerate(self.plan.stops) if j not in (a, b)] or [self.plan.stops[b if i == a else a].place]
+            return sum(km_between((here.lat, here.lng), (o.lat, o.lng)) for o in others) / len(others)
+        return a if spread(a) > spread(b) else b
 
     def _cost(self, stop: PlanStop, scored: Scored):
         return stop_cost(scored.candidate, stop.slot.kind, self.brief)

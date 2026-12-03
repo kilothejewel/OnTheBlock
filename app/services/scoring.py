@@ -39,6 +39,7 @@ from app.services.skeleton import Slot
 log = logging.getLogger(__name__)
 
 TOP_N = 5
+FALLBACKS = 2  # earlier Slots' best places, kept after the top five in case their Slot is dropped
 MAX_SAME_CATEGORY = 2  # at most this many picked Stops with the same primary category
 
 # Each Slot kind's usual share of a person's budget; normalised over the Plan's Slots.
@@ -167,10 +168,12 @@ def rank_slot(candidates: Sequence[PlaceCandidate], slot: Slot, brief: Brief, *,
 def rank_plan(slots: Sequence[Slot], candidates: Dict[int, List[PlaceCandidate]], brief: Brief, top: int = TOP_N) -> Dict[int, List[Scored]]:
     """
     Every Slot's top candidates, in time order: distance is from the previous
-    Slot's best place, an earlier Slot's best place never appears again, and a
-    primary category already picked twice goes to the back. Lists may still
-    share other places (lunch and dinner draw on the same restaurants); compose
-    (#98) and the validator (#99) keep the final Stops all different.
+    Slot's best place, an earlier Slot's best place is kept out of the top
+    `top` (it only follows them, as a fallback the validator can use if that
+    earlier Stop is dropped), and a primary category already picked twice goes
+    to the back. Lists may still share other places (lunch and dinner draw on
+    the same restaurants); compose (#98) and the validator (#99) keep the final
+    Stops all different.
     """
     budgets = slot_budgets(slots, brief.budget_per_person())
     used: set = set()
@@ -180,7 +183,11 @@ def rank_plan(slots: Sequence[Slot], candidates: Dict[int, List[PlaceCandidate]]
     for index, slot in enumerate(slots):
         ranked = rank_slot(candidates.get(index, []), slot, brief, previous=previous, budget=budgets[index],
                            exclude=tuple(used), category_counts=counts, top=top)
-        out[index] = ranked
+        held_back = [c for c in candidates.get(index, []) if c.place_id in used]
+        fallbacks = rank_slot(held_back, slot, brief, previous=previous, budget=budgets[index], top=FALLBACKS) if held_back else []
+        for fallback in fallbacks:
+            fallback.notes.append("earlier_best")
+        out[index] = ranked + fallbacks
         if ranked:
             best = ranked[0].candidate
             used.add(best.place_id)

@@ -186,13 +186,15 @@ async def refine(db: Session, chat_id: str, brief: Brief, version: PlanVersion, 
         trace.candidates(candidates)
         ranked = rank_plan(slots, candidates, brief)
 
-    by_slot = {s.slot_id: (i, s) for i, s in enumerate(old)}
+    # Match the shown Stops to the new Slots by kind, in time order (a changed Brief can reorder the day).
+    unmatched = list(enumerate(old))
     kept: List[PlanStop] = []
     keep_ids: Set[int] = set()
     to_compose: List[int] = []
     for index, slot in enumerate(slots):
-        slot_id = f"s{index + 1}"
-        found = by_slot.get(slot_id)
+        found = next(((i, s) for i, s in unmatched if s.slot_kind == slot.kind), None)
+        if found:
+            unmatched.remove(found)
         old_index, stored_stop = found if found else (None, None)
         place = old_places[old_index] if old_index is not None else None
         if stored_stop is not None and old_index in targets and change.kind == "remove":

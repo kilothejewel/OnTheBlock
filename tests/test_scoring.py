@@ -114,9 +114,13 @@ def test_rank_plan_keeps_each_best_pick_out_of_later_slots():
     ranked = rank_plan(slots, {i: parks for i in range(3)}, b)
 
     bests = [ranked[i][0].candidate.place_id for i in range(3)]
-    assert len(set(bests)) == 3 and all(len(ranked[i]) == 5 for i in range(3))
-    assert bests[0] not in {s.candidate.place_id for s in ranked[1]}
-    assert not {bests[0], bests[1]} & {s.candidate.place_id for s in ranked[2]}
+    top = {i: [s.candidate.place_id for s in ranked[i][:5]] for i in range(3)}
+    assert len(set(bests)) == 3
+    assert bests[0] not in top[1] and not {bests[0], bests[1]} & set(top[2])
+    # They follow the top five as fallbacks, in case the earlier Stop is dropped.
+    assert [s.candidate.place_id for s in ranked[2][5:]] == sorted([bests[0], bests[1]], key=lambda p: -next(
+        x.score for x in ranked[2] if x.candidate.place_id == p))
+    assert all("earlier_best" in s.notes for s in ranked[2][5:])
 
 
 def test_lunch_and_dinner_both_get_restaurants_from_a_small_pool():

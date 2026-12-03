@@ -57,6 +57,33 @@ jobs:
       - name: Run tests
         run: pytest -q
 
+  evals:
+    name: Planner evals (replay)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Golden Briefs through the real planner with recorded fixtures: no network, no keys.
+      # Fails when the pass rate drops below evals/baseline.json (#106).
+      - name: Run the golden Briefs
+        run: python -m evals.run
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-report
+          path: evals/report.md
+
   web:
     name: Web lint and build
     runs-on: ubuntu-latest

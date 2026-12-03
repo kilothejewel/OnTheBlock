@@ -1,0 +1,70 @@
+# Golden Cape Town Briefs (#106). Evals run as if today were 2026-12-03 (a
+# Thursday in summer), so dates stay valid. Optional expectations per Brief:
+#   must_have_interest  an Interest some Stop must serve
+#   max_total_zar       the most the Plan may cost per person (Σ max of Stops and legs)
+#   free_only           every Stop must be free and no leg may need a paid ride
+#   forbid_area         an Area slug no Stop may be in
+#   must_include        a place name that must be in the Plan
+#   min_stops           at least this many Stops (default 2)
+city: cape-town
+briefs:
+  - id: cpt-001
+    note: "R1,000 per person, nature + clubbing, Saturday, e-hailing"
+    brief: {date: 2026-12-05, mode: full_day, budget_amount: 1000, interests: [{interest: nature, weight: 1}, {interest: clubbing, weight: 1}], transport: e_hailing}
+    expect: {must_have_interest: nature, max_total_zar: 1000}
+  - id: cpt-002
+    note: "Original scenario 1: R500 in Cape Town, everything within budget"
+    brief: {date: 2026-12-05, mode: day, budget_amount: 500, interests: [{interest: food, weight: 1}, {interest: nature, weight: 0.8}]}
+    expect: {max_total_zar: 500}
+  - id: cpt-003
+    note: "Original scenario 2: R0, only free things"
+    brief: {date: 2026-12-05, mode: day, budget_amount: 0, interests: [{interest: nature, weight: 1}, {interest: beach, weight: 1}]}
+    expect: {free_only: true, min_stops: 1}
+  - id: cpt-004
+    note: "Original scenario 2: R80, free things and the cheapest"
+    brief: {date: 2026-12-05, mode: day, budget_amount: 80, interests: [{interest: nature, weight: 1}, {interest: coffee, weight: 0.6}]}
+    expect: {max_total_zar: 80, min_stops: 1}
+  - id: cpt-005
+    note: "Couple, wine and a long lunch, R1,500 each, own car"
+    brief: {date: 2026-12-06, mode: day, budget_amount: 1500, party_size: 2, interests: [{interest: wine, weight: 1}, {interest: food, weight: 0.8}], transport: own_car}
+    expect: {must_have_interest: wine, max_total_zar: 1500}
+  - id: cpt-006
+    note: "Family day, R600 per person, beach and aquarium"
+    brief: {date: 2026-12-05, mode: day, budget_amount: 600, party_size: 4, interests: [{interest: family, weight: 1}, {interest: beach, weight: 0.8}]}
+    expect: {max_total_zar: 600}
+  - id: cpt-007
+    note: "Museums on a weekday, R400"
+    brief: {date: 2026-12-04, mode: day, budget_amount: 400, interests: [{interest: museums, weight: 1}, {interest: coffee, weight: 0.6}]}
+    expect: {must_have_interest: museums, max_total_zar: 400}
+  - id: cpt-008
+    note: "Saturday night out, R800, bars and live music"
+    brief: {date: 2026-12-05, mode: night, budget_amount: 800, interests: [{interest: live_music, weight: 1}, {interest: bars, weight: 0.8}]}
+    expect: {max_total_zar: 800, min_stops: 1}
+  - id: cpt-009
+    note: "Group of six, markets and food, R700 total budget per person"
+    brief: {date: 2026-12-05, mode: day, budget_amount: 700, party_size: 6, interests: [{interest: markets, weight: 1}, {interest: food, weight: 1}]}
+    expect: {must_have_interest: markets, max_total_zar: 700}
+  - id: cpt-010
+    note: "Vegan, coffee and art, R500"
+    brief: {date: 2026-12-04, mode: day, budget_amount: 500, interests: [{interest: art, weight: 1}, {interest: coffee, weight: 0.8}], must_include: [Lekker Vegan]}
+    expect: {must_include: Lekker Vegan, max_total_zar: 500}
+  - id: cpt-011
+    note: "No Woodstock please, history day, R300"
+    brief: {date: 2026-12-04, mode: day, budget_amount: 300, interests: [{interest: history, weight: 1}], avoid: [Biscuit Mill]}
+    expect: {forbid_area: woodstock, max_total_zar: 300, min_stops: 1}
+  - id: cpt-012
+    note: "Sunday beach and seafood in Kalk Bay, R450"
+    brief: {date: 2026-12-06, mode: day, budget_amount: 450, interests: [{interest: beach, weight: 1}, {interest: food, weight: 0.8}], area: kalk-bay}
+    expect: {must_have_interest: beach, max_total_zar: 450}
+  - id: cpt-013
+    note: "Solo full day R2,000, hiking and clubbing, Friday"
+    brief: {date: 2026-12-04, mode: full_day, budget_amount: 2000, interests: [{interest: hiking, weight: 1}, {interest: clubbing, weight: 0.8}]}
+    expect: {must_have_interest: hiking, max_total_zar: 2000}
+  - id: cpt-014
+    note: "Big budget dinner date, R3,000 each"
+    brief: {date: 2026-12-05, mode: full_day, budget_amount: 3000, party_size: 2, interests: [{interest: food, weight: 1}, {interest: wine, weight: 0.8}]}
+    expect: {max_total_zar: 3000}
+  - id: cpt-015
+    note: "Coffee crawl in the City Bowl, R250, walking"
+    brief: {date: 2026-12-04, mode: day, budget_amount: 250, interests: [{interest: coffee, weight: 1}, {interest: history, weight: 0.6}], area: city-bowl, transport: walk_short}
+    expect: {must_have_interest: coffee, max_total_zar: 250}
