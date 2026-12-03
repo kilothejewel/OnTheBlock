@@ -19,6 +19,8 @@ class Chat(Base):
     id = Column(String(36), primary_key=True, default=_uuid)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     city = Column(String(40), nullable=False)
+    # Where the conversation is (#168): collecting, planning, reviewing, refining or confirmed.
+    state = Column(String(12), nullable=False, default="collecting", server_default="collecting")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
