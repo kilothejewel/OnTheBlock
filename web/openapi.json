@@ -261,6 +261,157 @@
         }
       }
     },
+    "/api/v1/chats": {
+      "post": {
+        "tags": [
+          "chats"
+        ],
+        "summary": "Create Chat",
+        "description": "Start a chat in a city. No Google or LLM calls.",
+        "operationId": "create_chat_api_v1_chats_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/chats/{chat_id}": {
+      "get": {
+        "tags": [
+          "chats"
+        ],
+        "summary": "Get Chat",
+        "operationId": "get_chat_api_v1_chats__chat_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chat Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chats/{chat_id}/messages": {
+      "post": {
+        "tags": [
+          "chats"
+        ],
+        "summary": "Send Message",
+        "operationId": "send_message_api_v1_chats__chat_id__messages_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chat Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events: each event's data is one ChatEventStream.event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatEventStream"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cities": {
       "get": {
         "tags": [
@@ -919,6 +1070,62 @@
   },
   "components": {
     "schemas": {
+      "ActionIn": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "looks_good",
+              "cheaper",
+              "start_later",
+              "swap_stop",
+              "something_else"
+            ],
+            "title": "Action"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "ActionIn"
+      },
+      "AnswerEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "answer",
+            "title": "Type",
+            "default": "answer"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "AnswerEvent"
+      },
       "AreaOut": {
         "properties": {
           "slug": {
@@ -1147,6 +1354,42 @@
         ],
         "title": "Brief",
         "description": "Everything the planner needs to know about the Plan someone wants."
+      },
+      "BriefEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "brief",
+            "title": "Type",
+            "default": "brief"
+          },
+          "brief": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Brief"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "brief"
+        ],
+        "title": "BriefEvent"
       },
       "BriefPatch": {
         "properties": {
@@ -1407,6 +1650,200 @@
         ],
         "title": "BriefUpdate"
       },
+      "ChatCreate": {
+        "properties": {
+          "city": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "City"
+          }
+        },
+        "type": "object",
+        "required": [
+          "city"
+        ],
+        "title": "ChatCreate"
+      },
+      "ChatDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageOut"
+            },
+            "type": "array",
+            "title": "Messages",
+            "default": []
+          },
+          "plan_versions": {
+            "items": {
+              "$ref": "#/components/schemas/PlanVersionOut"
+            },
+            "type": "array",
+            "title": "Plan Versions",
+            "default": []
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "brief": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Brief",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "city",
+          "created_at",
+          "updated_at",
+          "state"
+        ],
+        "title": "ChatDetail"
+      },
+      "ChatEventStream": {
+        "properties": {
+          "event": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StatusEvent"
+              },
+              {
+                "$ref": "#/components/schemas/BriefEvent"
+              },
+              {
+                "$ref": "#/components/schemas/MessageEvent"
+              },
+              {
+                "$ref": "#/components/schemas/StopEvent"
+              },
+              {
+                "$ref": "#/components/schemas/PlanDoneEvent"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerEvent"
+              },
+              {
+                "$ref": "#/components/schemas/ErrorEvent"
+              }
+            ],
+            "title": "Event",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "answer": "#/components/schemas/AnswerEvent",
+                "brief": "#/components/schemas/BriefEvent",
+                "error": "#/components/schemas/ErrorEvent",
+                "message": "#/components/schemas/MessageEvent",
+                "plan.done": "#/components/schemas/PlanDoneEvent",
+                "plan.stop": "#/components/schemas/StopEvent",
+                "status": "#/components/schemas/StatusEvent"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "event"
+        ],
+        "title": "ChatEventStream",
+        "description": "Documents the stream in the OpenAPI schema (and so the TypeScript client): one of these per SSE event."
+      },
+      "ChatMessageOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Content"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "content",
+          "created_at"
+        ],
+        "title": "ChatMessageOut"
+      },
+      "ChipIn": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "budget_amount",
+              "date",
+              "mode",
+              "interests"
+            ],
+            "title": "Field"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "title": "ChipIn"
+      },
+      "ChipOut": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "payload"
+        ],
+        "title": "ChipOut"
+      },
       "CityOut": {
         "properties": {
           "slug": {
@@ -1491,6 +1928,40 @@
           "created_at"
         ],
         "title": "CityRequestOut"
+      },
+      "ErrorEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorEvent"
       },
       "GeneratedItinerary": {
         "properties": {
@@ -2017,6 +2488,128 @@
         ],
         "title": "ItineraryResponse"
       },
+      "LegOut": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "drive",
+              "e_hailing"
+            ],
+            "title": "Mode"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "cost_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Min"
+          },
+          "cost_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "minutes"
+        ],
+        "title": "LegOut"
+      },
+      "MessageEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "message",
+            "title": "Type",
+            "default": "message"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "chips": {
+            "items": {
+              "$ref": "#/components/schemas/ChipOut"
+            },
+            "type": "array",
+            "title": "Chips",
+            "default": []
+          },
+          "account_required": {
+            "type": "boolean",
+            "title": "Account Required",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "MessageEvent"
+      },
+      "MessageIn": {
+        "properties": {
+          "content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "chip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChipIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "MessageIn",
+        "description": "Exactly one of: what they typed, a chip they tapped about the Brief, or a review button."
+      },
       "PlaceDetails": {
         "properties": {
           "google_place_id": {
@@ -2155,6 +2748,163 @@
           "url"
         ],
         "title": "PlacePhoto"
+      },
+      "PlanDoneEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "plan.done",
+            "title": "Type",
+            "default": "plan.done"
+          },
+          "plan_version_id": {
+            "type": "string",
+            "title": "Plan Version Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "total_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Min"
+          },
+          "total_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Max"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_version_id",
+          "title",
+          "currency"
+        ],
+        "title": "PlanDoneEvent"
+      },
+      "PlanVersionData": {
+        "properties": {
+          "intro": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Intro",
+            "default": ""
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/StoredStop"
+            },
+            "type": "array",
+            "title": "Stops"
+          },
+          "total_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Min"
+          },
+          "total_max": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Max"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stops"
+        ],
+        "title": "PlanVersionData"
+      },
+      "PlanVersionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "brief_version": {
+            "type": "integer",
+            "title": "Brief Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlanVersionData"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "brief_version",
+          "data",
+          "created_at"
+        ],
+        "title": "PlanVersionOut"
       },
       "SavedStop": {
         "properties": {
@@ -2340,6 +3090,53 @@
         "type": "object",
         "title": "SavedStop",
         "description": "A Stop read back from a saved Plan. Plans saved before Stops were typed can\nhold other keys and fractional costs; they still load."
+      },
+      "SourceOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "licence": {
+            "type": "string",
+            "title": "Licence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "licence"
+        ],
+        "title": "SourceOut"
+      },
+      "StatusEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "status",
+            "title": "Type",
+            "default": "status"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "StatusEvent"
       },
       "Stop": {
         "properties": {
@@ -2530,6 +3327,308 @@
         "title": "Stop",
         "description": "One entry in a Plan's items: a place or activity at a time on a day."
       },
+      "StopEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "plan.stop",
+            "title": "Type",
+            "default": "plan.stop"
+          },
+          "stop": {
+            "$ref": "#/components/schemas/StopOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stop"
+        ],
+        "title": "StopEvent"
+      },
+      "StopOut": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "slot_kind": {
+            "type": "string",
+            "title": "Slot Kind"
+          },
+          "start_time": {
+            "type": "string",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "string",
+            "title": "End Time"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "tip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tip"
+          },
+          "cost_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Min"
+          },
+          "cost_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Max"
+          },
+          "cost_basis": {
+            "type": "string",
+            "title": "Cost Basis"
+          },
+          "badges": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Badges",
+            "default": []
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "user_rating_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Rating Count"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "travel_to_next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LegOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "slot_kind",
+          "start_time",
+          "end_time",
+          "name",
+          "title",
+          "why",
+          "cost_basis"
+        ],
+        "title": "StopOut"
+      },
+      "StoredStop": {
+        "properties": {
+          "slot_id": {
+            "type": "string",
+            "title": "Slot Id"
+          },
+          "slot_kind": {
+            "type": "string",
+            "title": "Slot Kind"
+          },
+          "day": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Day",
+            "default": 1
+          },
+          "start_time": {
+            "type": "string",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "catalogue_place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalogue Place Id"
+          },
+          "google_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Place Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Description",
+            "default": ""
+          },
+          "cost_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Min"
+          },
+          "cost_max": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Max"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "badges": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Badges"
+          },
+          "travel_to_next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TravelLeg"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slot_id",
+          "slot_kind",
+          "start_time",
+          "title"
+        ],
+        "title": "StoredStop",
+        "description": "One Stop of a Plan version, as stored: IDs and our own fields only."
+      },
       "Token": {
         "properties": {
           "access_token": {
@@ -2557,6 +3656,44 @@
           "access_token"
         ],
         "title": "Token"
+      },
+      "TravelLeg": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "e_hailing",
+              "car"
+            ],
+            "title": "Mode"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Minutes"
+          },
+          "cost_min": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cost Min",
+            "default": 0
+          },
+          "cost_max": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cost Max",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "minutes"
+        ],
+        "title": "TravelLeg",
+        "description": "Getting from this Stop to the next (#97)."
       },
       "UserCreate": {
         "properties": {

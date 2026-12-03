@@ -1,0 +1,142 @@
+"""
+What the chat API takes and streams (#100).
+
+`POST /chats/{id}/messages` takes typed text, a chip answer or a review
+action, and answers with Server-Sent Events. Each event's `data` is one of
+the models below, as JSON; its `type` is also the SSE event name.
+
+Display fields on a Stop (name, Area, Maps link, and the live rating when
+the Stop was confirmed) are for showing only: `plan_versions` stores IDs and
+our own fields (schemas/chat.py, ADR 0002).
+"""
+
+from typing import Any, Dict, List, Literal, Optional, Union
+
+from pydantic import BaseModel, Field, model_validator
+
+from app.schemas.chat import MAX_MESSAGE_CHARS
+
+
+class ChatCreate(BaseModel):
+    city: str = Field(max_length=40)
+
+
+class ChipIn(BaseModel):
+    field: Literal["budget_amount", "date", "mode", "interests"]
+    value: Any = None
+
+
+class ActionIn(BaseModel):
+    action: Literal["looks_good", "cheaper", "start_later", "swap_stop", "something_else"]
+    stop: Optional[int] = Field(None, ge=1)
+
+
+class MessageIn(BaseModel):
+    """Exactly one of: what they typed, a chip they tapped about the Brief, or a review button."""
+
+    content: Optional[str] = Field(None, min_length=1, max_length=MAX_MESSAGE_CHARS)
+    chip: Optional[ChipIn] = None
+    action: Optional[ActionIn] = None
+
+    @model_validator(mode="after")
+    def _one(self):
+        if sum(x is not None for x in (self.content, self.chip, self.action)) != 1:
+            raise ValueError("send exactly one of content, chip or action")
+        return self
+
+
+class ChipOut(BaseModel):
+    label: str
+    payload: Dict[str, Any]
+
+
+class LegOut(BaseModel):
+    mode: Literal["walk", "drive", "e_hailing"]
+    minutes: int
+    cost_min: Optional[int] = None
+    cost_max: Optional[int] = None
+
+
+class SourceOut(BaseModel):
+    title: str
+    url: str
+    licence: str
+
+
+class StopOut(BaseModel):
+    index: int  # 1-based, as the user refers to Stops
+    slot_kind: str
+    start_time: str  # "HH:MM" on the city's clock
+    end_time: str
+    name: str
+    area: Optional[str] = None
+    maps_url: Optional[str] = None
+    title: str
+    why: str
+    tip: Optional[str] = None
+    cost_min: Optional[int] = None
+    cost_max: Optional[int] = None
+    cost_basis: str
+    badges: List[str] = []
+    rating: Optional[float] = None  # live, only when confirmed; never stored
+    user_rating_count: Optional[int] = None
+    sources: List[SourceOut] = []
+    travel_to_next: Optional[LegOut] = None
+
+
+class _Event(BaseModel):
+    demo: bool = False
+
+
+class StatusEvent(_Event):
+    type: Literal["status"] = "status"
+    text: str
+
+
+class BriefEvent(_Event):
+    type: Literal["brief"] = "brief"
+    brief: Dict[str, Any]
+    missing: Optional[str] = None  # the next thing the bot will ask about
+
+
+class MessageEvent(_Event):
+    type: Literal["message"] = "message"
+    text: str
+    chips: List[ChipOut] = []
+    account_required: bool = False  # a guest confirmed: open the sign-up sheet (#126)
+
+
+class StopEvent(_Event):
+    type: Literal["plan.stop"] = "plan.stop"
+    stop: StopOut
+
+
+class PlanDoneEvent(_Event):
+    type: Literal["plan.done"] = "plan.done"
+    plan_version_id: str
+    title: str
+    total_min: Optional[int] = None
+    total_max: Optional[int] = None
+    currency: str
+    notes: List[str] = []
+
+
+class AnswerEvent(_Event):
+    type: Literal["answer"] = "answer"
+    text: str
+
+
+class ErrorEvent(_Event):
+    type: Literal["error"] = "error"
+    code: str
+    message: str
+    retryable: bool = False
+
+
+ChatEvent = Union[StatusEvent, BriefEvent, MessageEvent, StopEvent, PlanDoneEvent, AnswerEvent, ErrorEvent]
+
+
+class ChatEventStream(BaseModel):
+    """Documents the stream in the OpenAPI schema (and so the TypeScript client): one of these per SSE event."""
+
+    event: ChatEvent = Field(discriminator="type")
