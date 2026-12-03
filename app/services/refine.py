@@ -41,11 +41,12 @@ from app.services.costs import Cost
 from app.services.legs import plan_legs
 from app.services.llm import LLMMeta
 from app.services.llm import llm as default_llm
-from app.services.planner import Emit, demo_candidates, stop_events, stored
+from app.services.planner import Emit, TimedLive, demo_candidates, stop_events, stored
 from app.services.retrieval import PlaceCandidate, candidates_for
 from app.services.scoring import Parts, Scored, rank_plan
 from app.services.skeleton import Slot, build_skeleton
 from app.services.sun import sunset
+from app.services.trace import Trace
 from app.services.validate import totals, validate
 
 log = logging.getLogger(__name__)
@@ -153,7 +154,9 @@ def summary_of(before: Sequence[str], after: Sequence[str], patch: Optional[Brie
 
 async def refine(db: Session, chat_id: str, brief: Brief, version: PlanVersion, brief_version: int, change: ChangeRequest, *,
                  emit: Emit, live=None, llm=default_llm, demo: bool = False, country: Optional[str] = None,
-                 pool: str = "users") -> RefineResult:
+                 pool: str = "users", trace: Optional[Trace] = None) -> RefineResult:
+    trace = trace or Trace(chat_id, brief.city, kind="change")
+    trace.data.update(demo=demo, change={"kind": change.kind, "stops": list(change.stops)})
     city = get_city(brief.city)
     old = [StoredStop.model_validate(s) for s in version.data.get("stops", [])]
     old_slots = build_skeleton(brief, sunset(city, brief.date))
@@ -174,10 +177,14 @@ async def refine(db: Session, chat_id: str, brief: Brief, version: PlanVersion, 
     if patch is not None:
         brief = Brief.model_validate({**brief.model_dump(mode="json"), **patch.model_dump(mode="json", exclude_unset=True)})
 
+    trace.brief(brief)
     await emit(StatusEvent(demo=demo, text="Changing your plan…"))
     slots = build_skeleton(brief, sunset(city, brief.date))
-    candidates = demo_candidates(slots, brief) if demo else candidates_for(db, slots, brief)
-    ranked = rank_plan(slots, candidates, brief)
+    trace.slots(slots)
+    with trace.step("retrieve"):
+        candidates = demo_candidates(slots, brief) if demo else candidates_for(db, slots, brief)
+        trace.candidates(candidates)
+        ranked = rank_plan(slots, candidates, brief)
 
     by_slot = {s.slot_id: (i, s) for i, s in enumerate(old)}
     kept: List[PlanStop] = []
@@ -225,7 +232,9 @@ async def refine(db: Session, chat_id: str, brief: Brief, version: PlanVersion, 
         what = old_names[min(targets)]
         raise CantChange(f"I couldn't find anything else that fits instead of {what}. Want to keep it, or remove it?")
 
-    composed = await compose(sub_slots, sub_ranked, brief, llm=llm, country=country, pool=pool) if sub_slots else None
+    with trace.step("compose"):
+        composed = await compose(sub_slots, sub_ranked, brief, llm=llm, country=country, pool=pool) if sub_slots else None
+    trace.llm("compose", composed.meta if composed else None)
     new_stops = list(composed.stops) if composed else []
     for stop in new_stops:
         stop.slot_index = to_compose[stop.slot_index]
@@ -233,7 +242,13 @@ async def refine(db: Session, chat_id: str, brief: Brief, version: PlanVersion, 
     plan = ComposedPlan(title=version.data.get("intro") or (composed.title if composed else "Your plan"), stops=stops,
                         meta=composed.meta if composed else LLMMeta(provider="none"), legs=plan_legs(stops, brief))
 
-    validated = await validate(plan, brief, live=None if demo else live, llm=llm)
+    checks = None if demo else live
+    try:
+        with trace.step("validate"):
+            validated = await validate(plan, brief, live=TimedLive(checks, trace) if checks is not None else None, llm=llm)
+    finally:
+        trace.live(checks)  # counted even if validation fails
+    trace.plan(validated)
     if not validated.plan.stops:
         raise CantChange("That change would leave nothing in your plan, so I kept it as it was.")
 
@@ -243,7 +258,7 @@ async def refine(db: Session, chat_id: str, brief: Brief, version: PlanVersion, 
         raise CantChange("This is already about the cheapest I can find for this day. Want me to drop a stop instead?")
 
     summary = summary_of(old_names, after_names, patch, lambda a: f"{'R' if city.currency == 'ZAR' else ''}{a:,}")
-    new_version = PlanVersion(chat_id=chat_id, brief_version=brief_version,
+    new_version = PlanVersion(chat_id=chat_id, brief_version=brief_version, trace_id=trace.id,
                               data=stored(validated.plan, validated.notes).model_dump(mode="json"))
     db.add(new_version)
     db.commit()
@@ -252,7 +267,7 @@ async def refine(db: Session, chat_id: str, brief: Brief, version: PlanVersion, 
     for event in stop_events(validated.plan, brief, demo):
         await emit(event)
     await emit(PlanDoneEvent(demo=demo, plan_version_id=new_version.id, title=validated.plan.title, total_min=low,
-                             total_max=high, currency=city.currency, notes=validated.notes))
+                             total_max=high, currency=city.currency, notes=validated.notes, trace_id=trace.id))
     log.info("plan changed", extra={"chat_id": chat_id, "kind": change.kind, "targets": sorted(targets),
                                     "swaps": validated.swaps, "summary": summary})
     return RefineResult(new_version, summary, patch, validated.notes)
