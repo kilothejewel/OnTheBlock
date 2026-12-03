@@ -1,0 +1,59 @@
+# Replay fixture for the eval harness (#106): a small Cape Town catalogue and
+# what Google's live check would say about each place. Positions are near the
+# Area's centre (not exact), costs are per person in rand for the evals only,
+# and hours use Google's regularOpeningHours shape (day 0 = Sunday).
+# Hand-written stand-ins: Google's real answers are never stored (ADR 0002).
+hours:
+  always: {periods: [{open: {day: 0, hour: 0, minute: 0}}]}
+  day: {periods: [{open: {day: 0, hour: 8, minute: 0}, close: {day: 0, hour: 18, minute: 0}}, {open: {day: 1, hour: 8, minute: 0}, close: {day: 1, hour: 18, minute: 0}}, {open: {day: 2, hour: 8, minute: 0}, close: {day: 2, hour: 18, minute: 0}}, {open: {day: 3, hour: 8, minute: 0}, close: {day: 3, hour: 18, minute: 0}}, {open: {day: 4, hour: 8, minute: 0}, close: {day: 4, hour: 18, minute: 0}}, {open: {day: 5, hour: 8, minute: 0}, close: {day: 5, hour: 18, minute: 0}}, {open: {day: 6, hour: 8, minute: 0}, close: {day: 6, hour: 18, minute: 0}}]}
+  meals: {periods: [{open: {day: 0, hour: 7, minute: 0}, close: {day: 0, hour: 23, minute: 0}}, {open: {day: 1, hour: 7, minute: 0}, close: {day: 1, hour: 23, minute: 0}}, {open: {day: 2, hour: 7, minute: 0}, close: {day: 2, hour: 23, minute: 0}}, {open: {day: 3, hour: 7, minute: 0}, close: {day: 3, hour: 23, minute: 0}}, {open: {day: 4, hour: 7, minute: 0}, close: {day: 4, hour: 23, minute: 0}}, {open: {day: 5, hour: 7, minute: 0}, close: {day: 5, hour: 23, minute: 0}}, {open: {day: 6, hour: 7, minute: 0}, close: {day: 6, hour: 23, minute: 0}}]}
+  night: {periods: [{open: {day: 4, hour: 18, minute: 0}, close: {day: 5, hour: 3, minute: 0}}, {open: {day: 5, hour: 18, minute: 0}, close: {day: 6, hour: 3, minute: 0}}, {open: {day: 6, hour: 18, minute: 0}, close: {day: 0, hour: 3, minute: 0}}]}
+  museum: {periods: [{open: {day: 1, hour: 10, minute: 0}, close: {day: 1, hour: 17, minute: 0}}, {open: {day: 2, hour: 10, minute: 0}, close: {day: 2, hour: 17, minute: 0}}, {open: {day: 3, hour: 10, minute: 0}, close: {day: 3, hour: 17, minute: 0}}, {open: {day: 4, hour: 10, minute: 0}, close: {day: 4, hour: 17, minute: 0}}, {open: {day: 5, hour: 10, minute: 0}, close: {day: 5, hour: 17, minute: 0}}, {open: {day: 6, hour: 10, minute: 0}, close: {day: 6, hour: 17, minute: 0}}]}
+
+# e-hailing rates for legs, per trip in rand (eval fixture only; the real ones come from #95)
+e_hailing: {base_fare: 10, per_km: 9, per_minute: 1, minimum_fare: 40, late_night_factor: 1.3}
+parking: {city-bowl: [20, 40], va-waterfront: [30, 60], camps-bay: [20, 50]}
+
+# name | area | categories | interests | cost [min, max] | hours | rating, reviews | status (default OPERATIONAL)
+places:
+  - [Kirstenbosch National Botanical Garden, kirstenbosch, [botanical_garden, park], [nature], [0, 250], day, 4.8, 41000]
+  - [Lion's Head Trail, city-bowl, [hiking_trail, mountain], [nature, hiking], [0, 0], always, 4.9, 12000]
+  - [Company's Garden, city-bowl, [park], [nature, history], [0, 0], day, 4.6, 9000]
+  - [Green Point Urban Park, green-point, [park], [nature, family], [0, 0], day, 4.7, 6000]
+  - [Sea Point Promenade, sea-point, [park, beach], [nature, beach], [0, 0], always, 4.8, 15000]
+  - [Camps Bay Beach, camps-bay, [beach], [beach], [0, 0], always, 4.7, 20000]
+  - [Muizenberg Beach, muizenberg, [beach], [beach, family], [0, 0], always, 4.6, 11000]
+  - [Constantia Glen, constantia, [winery], [wine], [150, 300], day, 4.7, 1800]
+  - [Groot Constantia, constantia, [winery, historic_site], [wine, history], [120, 250], day, 4.6, 7000]
+  - [Old Biscuit Mill Neighbourgoods Market, woodstock, [farmers_market, market], [markets, food], [100, 250], day, 4.5, 9000]
+  - [Zeitz MOCAA, va-waterfront, [art_museum, museum], [art, museums], [210, 260], museum, 4.6, 8000]
+  - [Bo-Kaap Museum, bo-kaap, [history_museum, museum], [history, museums], [60, 60], museum, 4.3, 1200]
+  - [District Six Museum, city-bowl, [history_museum, museum], [history, museums], [60, 60], museum, 4.7, 3500]
+  - [Iziko South African Museum, city-bowl, [museum], [museums, family], [60, 60], museum, 4.5, 4000]
+  - [Two Oceans Aquarium, va-waterfront, [aquarium], [family], [220, 260], day, 4.6, 20000]
+  - [Truth Coffee Roasting, city-bowl, [coffee_roastery, cafe], [coffee, food], [60, 120], meals, 4.6, 9000]
+  - [Jason Bakery, city-bowl, [cafe, bakery], [coffee, food], [50, 110], meals, 4.6, 3000]
+  - [Origin Coffee, city-bowl, [coffee_shop], [coffee], [40, 90], meals, 4.5, 1500]
+  - [Bootlegger Sea Point, sea-point, [cafe, coffee_shop], [coffee, food], [60, 140], meals, 4.4, 2500]
+  - [Kloof Street House, city-bowl, [restaurant], [food], [250, 350], meals, 4.5, 6000]
+  - [Mama Africa, city-bowl, [african_restaurant, restaurant], [food, live_music], [200, 320], meals, 4.3, 7000]
+  - [Gold Restaurant, city-bowl, [african_restaurant, restaurant], [food], [450, 600], meals, 4.6, 5000]
+  - [Bree Street Bistro, city-bowl, [restaurant], [food], [150, 250], meals, 4.4, 900]
+  - [Mzoli's Place, observatory, [barbecue_restaurant, restaurant], [food], [100, 160], meals, 4.4, 4000]
+  - [Lekker Vegan, city-bowl, [vegan_restaurant, restaurant], [food], [90, 160], meals, 4.7, 1100]
+  - [Kalky's, kalk-bay, [seafood_restaurant, restaurant], [food], [90, 150], meals, 4.5, 6000]
+  - [Harbour House Kalk Bay, kalk-bay, [seafood_restaurant, restaurant], [food], [350, 500], meals, 4.4, 5000]
+  - [Den Anker, va-waterfront, [restaurant], [food], [280, 400], meals, 4.4, 4000]
+  - [Ocean Basket Waterfront, va-waterfront, [seafood_restaurant, restaurant], [food], [180, 280], meals, 4.1, 3000]
+  - [Food Lover's Waterfront, va-waterfront, [casual_eatery, restaurant], [food], [80, 150], meals, 4.2, 2500]
+  - [La Colombe, constantia, [fine_dining_restaurant, restaurant], [food], [1800, 2400], meals, 4.8, 2000]
+  - [Mitchell's Scottish Ale House, va-waterfront, [pub, bar], [bars], [100, 200], night, 4.3, 3500]
+  - [Shimmy Beach Club, va-waterfront, [dance_club, bar], [clubbing, bars], [150, 350], night, 4.0, 5000]
+  - [Grand Africa Café & Beach, va-waterfront, [dance_club, restaurant], [clubbing, food], [200, 400], night, 4.2, 4000]
+  - [Pricey Waterfront Club, va-waterfront, [dance_club], [clubbing], [450, 600], night, 4.2, 800]
+  - [The Waterfront Jazz Bar, va-waterfront, [jazz_and_blues_venue, bar], [live_music, bars], [120, 220], night, 4.5, 1200]
+  - [The Gin Bar, city-bowl, [cocktail_bar, bar], [bars], [120, 220], night, 4.6, 1800]
+  - [Tjing Tjing Rooftop Bar, city-bowl, [cocktail_bar, bar], [bars, rooftop], [120, 250], night, 4.5, 2200]
+  - [Club Galaxy, observatory, [dance_club], [clubbing], [80, 200], night, 3.6, 900]
+  - [Long Street Backpackers Bar, city-bowl, [bar, pub], [bars], [60, 150], night, 3.2, 400]
+  - [Old Closed Diner, city-bowl, [restaurant], [food], [80, 150], meals, 4.4, 600, CLOSED_PERMANENTLY]

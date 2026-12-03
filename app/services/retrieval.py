@@ -152,16 +152,24 @@ def candidates_for(db, slots: Sequence[Slot], brief: Brief, today: Optional[date
     today = today or date.today()
     areas = search_areas(brief)
     limit = settings.CANDIDATES_PER_QUERY
-    cache: Dict[str, List[PlaceCandidate]] = {}
+    cache: Dict[tuple, List[PlaceCandidate]] = {}
     out: Dict[int, List[PlaceCandidate]] = {}
-    for index, slot in enumerate(slots):
+
+    def find(slot: Slot, scope: Optional[List[Area]]) -> List[PlaceCandidate]:
         merged: Dict[int, PlaceCandidate] = {}
         for interest in slot_interests(slot, brief):
-            if interest not in cache:
-                cache[interest] = [PlaceCandidate.of(p) for p in _query(db, brief.city, interest, areas, today, limit)]
-            for candidate in cache[interest]:
+            key = (interest, scope is None)
+            if key not in cache:
+                cache[key] = [PlaceCandidate.of(p) for p in _query(db, brief.city, interest, scope, today, limit)]
+            for candidate in cache[key]:
                 merged.setdefault(candidate.place_id, candidate)
-        out[index] = list(merged.values())
+        return list(merged.values())
+
+    for index, slot in enumerate(slots):
+        found = find(slot, areas)
+        if not found and areas is not None:
+            found = find(slot, None)  # a thin Area: look across the city; scoring still favours what's near
+        out[index] = found
     return out
 
 

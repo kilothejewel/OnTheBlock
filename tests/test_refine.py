@@ -106,10 +106,10 @@ def test_cheaper_lowers_the_budget_and_the_upper_total(client, auth_headers):
 def test_a_change_that_cant_be_met_says_so_and_keeps_the_plan(client, auth_headers, db_session):
     chat_id, first = planned(client, auth_headers, budget=200, interests=("nature",))
     kept = latest(db_session, chat_id).id
-    stream = send(client, auth_headers, chat_id, action={"action": "cheaper"})
+    stream = send(client, auth_headers, chat_id, action={"action": "swap_stop", "stop": 9})  # there's no Stop 9
     names = [n for n, _ in stream]
     assert "plan.done" not in names and names[-1] == "message"
-    assert "cheapest" in dict(stream)["message"]["text"] or "budget" in dict(stream)["message"]["text"]
+    assert "Which stop" in dict(stream)["message"]["text"]
     assert latest(db_session, chat_id).id == kept
     assert client.get(f"{CHATS}/{chat_id}", headers=auth_headers).json()["state"] == "reviewing"
 
