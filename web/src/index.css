@@ -973,3 +973,85 @@ body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + e
 .trip-card__meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 14px; color: var(--text-2); }
 .trip-card__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
 .trip-card__cta { color: var(--accent); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+
+/* ==========================================================================
+   Chat planner (#103): chat on the left, the live Plan on the right.
+   On a phone the chat fills the screen and the Plan is a bottom sheet.
+   ========================================================================== */
+.chat-promo {
+  display: block; margin: 0 0 16px; padding: 12px 16px;
+  border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent);
+  font-weight: 600; text-decoration: none;
+}
+.chat-promo:hover { text-decoration: underline; }
+
+.chat-page { display: grid; gap: 16px; padding-bottom: 72px; }
+.chat-panel { display: flex; flex-direction: column; gap: 12px; min-height: calc(100dvh - var(--topbar-h) - var(--bottomnav-h) - 96px); }
+.chat-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chat-panel__title { font-size: 20px; font-weight: 700; margin: 0; }
+.btn--sm { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.chat-note { margin: 0; font-size: 13px; color: var(--warning); }
+
+.brief-card { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.brief-card__part { padding: 2px 10px; border-radius: var(--radius-full); background: var(--surface-2); font-size: 13px; font-weight: 600; }
+.brief-card__part--interest { background: var(--accent-soft); color: var(--accent); text-transform: capitalize; }
+
+.chat-log { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.chat-empty { display: grid; gap: 10px; padding: 16px; border-radius: var(--radius-md); background: var(--surface); color: var(--text-2); }
+.chat-empty p { margin: 0; }
+.bubble { max-width: 85%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; white-space: pre-wrap; }
+.bubble--user { align-self: flex-end; background: var(--inverse); color: var(--on-inverse); border-bottom-right-radius: 6px; }
+.bubble--assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+.bubble--error { border-color: var(--danger); color: var(--danger); }
+.chat-status { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; }
+.dots { width: 24px; height: 8px; background: radial-gradient(circle, var(--text-3) 3px, transparent 4px) 0 0 / 8px 8px repeat-x; animation: dots 1s steps(3) infinite; }
+@keyframes dots { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .dots { animation: none; } }
+.chip-row--ask { align-items: center; }
+.chip-row--ask .input { max-width: 180px; }
+.chip-row__done { min-height: 36px; }
+
+.chat-input { position: sticky; bottom: calc(var(--bottomnav-h) + 8px); display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--radius-full); background: var(--surface); box-shadow: var(--shadow-card); }
+.chat-input .input { flex: 1; border: 0; background: transparent; }
+.chat-input__count { font-size: 12px; color: var(--text-3); }
+
+/* The Plan: a bottom sheet on phones. */
+.plan-panel {
+  position: fixed; left: 0; right: 0; bottom: var(--bottomnav-h); z-index: 30;
+  max-height: 56px; overflow: hidden;
+  background: var(--surface); border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised); transition: max-height 0.25s var(--ease);
+}
+.plan-panel:not(.plan-panel--ready) { display: none; }
+.plan-panel--open { max-height: calc(100dvh - var(--topbar-h) - var(--bottomnav-h) - 16px); overflow-y: auto; }
+.plan-panel__handle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 0 16px; border: 0; background: transparent; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.plan-panel__empty { padding: 24px; color: var(--text-3); }
+.plan-panel__body { padding: 0 16px 24px; display: grid; gap: 10px; }
+.plan-panel__title { margin: 0; font-size: 20px; }
+.plan-panel__total { margin: 0; font-weight: 700; }
+.plan-panel__total--over { color: var(--danger); }
+.plan-panel__note { margin: 0; font-size: 13px; color: var(--text-2); }
+.plan-panel__save { justify-self: start; }
+
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.stop { display: grid; grid-template-columns: 52px 1fr; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.stop__time { font-weight: 700; color: var(--accent); }
+.stop__name { margin: 0; font-size: 16px; }
+.stop__area { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-2); }
+.stop__why, .stop__tip, .stop__basis, .stop__source { margin: 4px 0 0; font-size: 14px; }
+.stop__tip, .stop__basis, .stop__source { color: var(--text-2); font-size: 13px; }
+.stop__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+.stop__cost { padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface); font: inherit; font-weight: 600; cursor: pointer; }
+.stop__rating { font-weight: 600; }
+.stop__maps { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+.leg { display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 62px; font-size: 13px; color: var(--text-2); }
+
+@media (min-width: 900px) {
+  .chat-page { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); align-items: start; padding-bottom: 0; }
+  .chat-input { bottom: 16px; }
+  .plan-panel, .plan-panel:not(.plan-panel--ready) {
+    display: block; position: sticky; top: calc(var(--topbar-h) + 16px); bottom: auto; max-height: calc(100dvh - var(--topbar-h) - 32px);
+    overflow-y: auto; border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+  }
+  .plan-panel__handle { display: none; }
+}

@@ -1,0 +1,20 @@
+{
+  // Type-checks the chat planner (src/chat, TypeScript) in strict mode (npm run check:api).
+  // The JavaScript it imports is used as-is, not checked.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src/chat/**/*.ts", "src/chat/**/*.tsx"]
+}

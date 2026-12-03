@@ -13,7 +13,7 @@
 /** @typedef {Schemas['Brief']} Brief  What someone wants from a Plan (GLOSSARY) */
 /** @typedef {Schemas['BriefPatch']} BriefPatch  A change to a Brief */
 
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000/api/v1';
+export const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000/api/v1';
 
 if (import.meta.env.PROD && !import.meta.env.VITE_API_BASE) {
   // A production build without VITE_API_BASE would send every request to the

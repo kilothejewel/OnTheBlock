@@ -1,0 +1,44 @@
+// The chat API (#100): create, read, and send one message as a stream of events.
+import { API_BASE, ApiError, apiFetch } from '../lib/api';
+import { readEvents } from './sse';
+import type { ChatDetail, ChatEvent, MessageIn } from './types';
+
+export function createChat(token: string, city: string): Promise<ChatDetail> {
+  return apiFetch('/chats', { token, method: 'POST', body: { city } });
+}
+
+export function getChat(token: string, id: string): Promise<ChatDetail> {
+  return apiFetch(`/chats/${encodeURIComponent(id)}`, { token });
+}
+
+/**
+ * POST a message and call onEvent for each event as it arrives. Resolves when
+ * the stream ends; throws ApiError when the request is refused (404, 429, …)
+ * or the connection drops before it starts.
+ */
+export async function sendMessage(
+  token: string,
+  chatId: string,
+  body: MessageIn,
+  onEvent: (event: ChatEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/chats/${encodeURIComponent(chatId)}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err;
+    throw new ApiError("We couldn't reach the server. Check your connection and try again.", 0);
+  }
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => null);
+    const detail = typeof data?.message === 'string' ? data.message : typeof data?.detail === 'string' ? data.detail : '';
+    throw new ApiError(detail, res.status, { code: data?.code, retryable: data?.retryable === true });
+  }
+  await readEvents<ChatEvent>(res.body, onEvent);
+}
