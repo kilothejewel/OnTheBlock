@@ -100,6 +100,7 @@ class Settings(BaseSettings):
     PLANS_PER_USER_PER_DAY: int = 5  # new Plans a signed-in user can start per UTC day
 
     #Guests (app/services/guests.py, #125): using the app without an account
+    CHANGES_PER_CHAT: int = 10  # Plan changes in one chat (#168, #116)
     GUEST_PLANS_PER_DAY: int = 1  # new Plans per guest per UTC day
     GUEST_PLANS_PER_IP_DAY: int = 3  # guest Plans per IP per day
     GUEST_PLANS_DAY_CAP: int = 30  # guest Plans per day for all guests together
