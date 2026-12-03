@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import App from '../App';
+import { resetCities } from '../lib/cities';
+
+// The chat planner page (#103) against a fake API that streams events.
+
+const GUEST = 'guest.payload.sig';
+const ACCOUNT = 'account.payload.sig';
+const SIGNED_OUT = { token: '', username: '' };
+const CITIES = [{ slug: 'cape-town', name: 'Cape Town', province: 'Western Cape', country_code: 'ZA', currency: 'ZAR', status: 'launched' }];
+const CHAT = { id: 'chat-1', city: 'cape-town', state: 'collecting', brief: { city: 'cape-town' }, messages: [], plan_versions: [],
+  created_at: '2026-12-03T08:00:00', updated_at: '2026-12-03T08:00:00' };
+
+const STOP = (index, name, extra = {}) => ({
+  index, slot_kind: 'activity', start_time: index === 1 ? '09:00' : '13:00', end_time: '12:00', name, area: 'Newlands',
+  maps_url: `https://www.google.com/maps/search/?api=1&query=${name}`, title: name, why: `Why ${name}.`, tip: null,
+  cost_min: index === 1 ? 0 : 200, cost_max: index === 1 ? 0 : 300, cost_basis: 'category_band', badges: [], sources: [],
+  travel_to_next: index === 1 ? { mode: 'e_hailing', minutes: 18, cost_min: 60, cost_max: 90 } : null, ...extra,
+});
+
+function sse(events) {
+  return events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify({ demo: false, ...e })}\n\n`).join(': keep-alive\n\n');
+}
+
+const PLAN_STREAM = sse([
+  { type: 'brief', brief: { city: 'cape-town', budget_amount: 1000, interests: [{ interest: 'nature', weight: 1 }], mode: 'day' }, missing: null },
+  { type: 'status', text: 'Finding nature spots in Cape Town…' },
+  { type: 'plan.stop', stop: STOP(1, 'Kirstenbosch') },
+  { type: 'plan.stop', stop: STOP(2, 'Kloof Street House') },
+  { type: 'plan.done', plan_version_id: 'pv-1', title: 'A green day in Cape Town', total_min: 260, total_max: 390, currency: 'ZAR', notes: [] },
+  { type: 'message', text: 'Happy with this plan, or want to change something?', chips: [
+    { label: 'Looks good', payload: { action: 'looks_good' } }, { label: 'Make it cheaper', payload: { action: 'cheaper' } }] },
+]);
+
+function fakeApi(routes) {
+  const calls = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+    const key = `${init.method || 'GET'} ${new URL(url).pathname.replace('/api/v1', '')}`;
+    const auth = (init.headers?.Authorization || '').replace('Bearer ', '');
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ key, auth, body });
+    let answer = routes[key] || [404, { detail: 'Not found' }];
+    if (typeof answer === 'function') answer = answer({ auth, body, calls });
+    const [status, payload, type = 'application/json'] = answer;
+    return new Response(typeof payload === 'string' ? payload : JSON.stringify(payload), { status, headers: { 'Content-Type': type } });
+  }));
+  return calls;
+}
+
+const BASE = {
+  'GET /cities': [200, CITIES],
+  'GET /hotspots/': [200, []],
+  'GET /itineraries/': [200, []],
+  'POST /auth/guest': [201, { access_token: GUEST, token_type: 'bearer', is_guest: true }],
+  'POST /auth/register': [201, { access_token: ACCOUNT, token_type: 'bearer' }],
+  'POST /chats': [201, CHAT],
+};
+
+function renderAt(path) {
+  render(<MemoryRouter initialEntries={[path]}><App initialSession={SIGNED_OUT} /></MemoryRouter>);
+}
+
+beforeEach(() => {
+  window.scrollTo = vi.fn();
+  localStorage.clear();
+  sessionStorage.clear();
+  resetCities();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the chat planner', () => {
+  it('plans without an account: a guest session, a new chat, and the Plan streams in with its total', async () => {
+    const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, PLAN_STREAM, 'text/event-stream'] });
+    renderAt('/chat/cape-town');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+
+    expect(await screen.findByRole('heading', { name: 'Kirstenbosch' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Kloof Street House' })).toBeTruthy();
+    expect(screen.getByText('≈R260–R390 of R1,000 per person')).toBeTruthy();
+    expect(screen.getByText(/E-hailing · 18 min · R60–R90/)).toBeTruthy();
+    expect(screen.getByText('Happy with this plan, or want to change something?')).toBeTruthy();
+    expect(screen.getAllByText('Google Maps').length).toBeGreaterThan(0);
+
+    const keys = calls.map((c) => c.key);
+    expect(keys).toContain('POST /auth/guest');
+    expect(keys.indexOf('POST /chats')).toBeLessThan(keys.indexOf('POST /chats/chat-1/messages'));
+    const sent = calls.find((c) => c.key === 'POST /chats/chat-1/messages');
+    expect(sent.auth).toBe(GUEST);
+    expect(sent.body).toEqual({ content: 'R500 day of beaches and coffee' });
+  });
+
+  it('sends chips back as structured messages and picks several interests at once', async () => {
+    const ask = sse([{ type: 'message', text: 'What are you into?', chips: [
+      { label: 'Nature', payload: { field: 'interests', value: ['nature'] } },
+      { label: 'Food', payload: { field: 'interests', value: ['food'] } },
+      { label: 'Clubbing', payload: { field: 'interests', value: ['clubbing'] } }] }]);
+    const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': ({ calls: c }) => [200, c.filter((x) => x.key.endsWith('/messages')).length === 1 ? ask : sse([]), 'text/event-stream'] });
+    renderAt('/chat/cape-town');
+
+    fireEvent.change(await screen.findByLabelText('Message'), { target: { value: 'hi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Nature' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clubbing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    await vi.waitFor(() => expect(calls.filter((c) => c.key.endsWith('/messages'))).toHaveLength(2));
+    expect(calls.filter((c) => c.key.endsWith('/messages'))[1].body).toEqual({ chip: { field: 'interests', value: ['nature', 'clubbing'] } });
+  });
+
+  it('shows an error with a retry button, and retrying sends the same message again', async () => {
+    let attempts = 0;
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': () => {
+      attempts += 1;
+      return attempts === 1
+        ? [200, sse([{ type: 'error', code: 'server_error', message: 'Something went wrong on our side. Please try again.', retryable: true }]), 'text/event-stream']
+        : [200, PLAN_STREAM, 'text/event-stream'];
+    } });
+    renderAt('/chat/cape-town');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    fireEvent.click(await screen.findByRole('button', { name: /try again/i }));
+
+    expect(await screen.findByRole('heading', { name: 'Kirstenbosch' })).toBeTruthy();
+    expect(attempts).toBe(2);
+  });
+
+  it('restores the chat and its latest Plan after a refresh', async () => {
+    localStorage.setItem('otb_chat_cape-town', 'chat-1');
+    localStorage.setItem('otb_guest_token', GUEST);
+    fakeApi({ ...BASE, 'GET /chats/chat-1': [200, { ...CHAT, state: 'reviewing',
+      messages: [{ id: 1, role: 'user', content: 'Nature day, R1000', created_at: '2026-12-03T08:00:00' },
+        { id: 2, role: 'assistant', content: 'Happy with this plan, or want to change something?', created_at: '2026-12-03T08:01:00' }],
+      plan_versions: [{ id: 'pv-1', brief_version: 3, created_at: '2026-12-03T08:01:00', trace_id: null, data: {
+        intro: 'A green day in Cape Town', total_min: 0, total_max: 0, notes: [],
+        stops: [{ slot_id: 's1', slot_kind: 'activity', day: 1, start_time: '09:00', end_time: '12:00', title: 'Kirstenbosch',
+          description: 'Gardens on the mountain.', cost_min: 0, cost_max: 0, cost_basis: 'fee_table', badges: [], google_place_id: 'ChIJk' }] } }] }] });
+    renderAt('/chat/cape-town');
+
+    expect(await screen.findByText('Nature day, R1000')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Kirstenbosch' })).toBeTruthy();
+    expect(screen.getByText('Gardens on the mountain.')).toBeTruthy();
+  });
+
+  it('saving as a guest opens the sign-up sheet, then saves with the new account', async () => {
+    const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': ({ body }) => (body.action
+      ? [200, sse([{ type: 'message', text: 'Saved to History. Ask me anything about these places.', chips: [] }]), 'text/event-stream']
+      : [200, PLAN_STREAM, 'text/event-stream']) });
+    renderAt('/chat/cape-town');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to History' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 't@example.com' } });
+    fireEvent.change(within(dialog).getByLabelText('Username'), { target: { value: 'thandi' } });
+    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'supersecret123' } });
+    fireEvent.click(within(dialog).getAllByRole('button', { name: /create account/i }).find((b) => b.type === 'submit'));
+
+    expect(await screen.findByText('Saved to History. Ask me anything about these places.')).toBeTruthy();
+    const save = calls.filter((c) => c.key === 'POST /chats/chat-1/messages').pop();
+    expect(save.body).toEqual({ action: { action: 'looks_good' } });
+    expect(save.auth).toBe(ACCOUNT);
+  });
+
+  it('limits a message to 500 characters', async () => {
+    fakeApi(BASE);
+    renderAt('/chat/cape-town');
+    expect((await screen.findByLabelText('Message')).getAttribute('maxlength')).toBe('500');
+  });
+});

@@ -84,6 +84,9 @@ export function PlanPage() {
       {planning.planError && (
         <RetryPanel message={planning.planError.message} onRetry={() => planning.generate()} busy={planning.generating} />
       )}
+      <Link className="chat-promo" to={`/chat/${planning.city}`}>
+        New: plan by chatting. Tell us your budget and what you're into →
+      </Link>
       <PlannerForm
       budget={planning.budget} setBudget={planning.setBudget}
       duration={planning.duration} setDuration={planning.setDuration}

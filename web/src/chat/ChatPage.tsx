@@ -1,0 +1,313 @@
+// The chat planner page (#103): chat on one side, the live Plan on the other.
+// On a phone the chat comes first and the Plan is a bottom sheet that opens when it's ready.
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useParams } from 'react-router';
+import {
+  Car, CarTaxiFront, ChevronDown, ChevronUp, ExternalLink, Footprints, MapPin, RotateCcw, Send, Sparkles,
+} from 'lucide-react';
+import GoogleAttribution from '../components/GoogleAttribution';
+import { cityBySlug, useCities } from '../lib/cities';
+import { useAccountPrompt, usePlanning, useSession } from '../state/contexts';
+import { money, overBudget, range, total, totalLine } from './money';
+import type { Chip, Leg, Stop } from './types';
+import { chipMessage, useChat } from './useChat';
+
+export const MAX_INPUT = 500;
+
+const STARTERS: Record<string, string[]> = {
+  'cape-town': ['R500 day of beaches and coffee', 'Nature by day, clubbing at night, about R1,000', 'Wine and a long lunch for two'],
+  johannesburg: ['Night out in Maboneng under R800', 'Markets and art on Saturday', 'Live music and a good dinner'],
+  durban: ['Beach morning and a bunny chow lunch', 'R600 day out with the kids', 'Sunset drinks and dinner'],
+  pretoria: ['Museums and coffee under R400', 'A relaxed Sunday with nature', 'Dinner and live music'],
+  stellenbosch: ['A wine day for two, about R1,500', 'Coffee, a hike and lunch', 'Markets and a long lunch'],
+};
+const DEFAULT_STARTERS = ['A R500 day out', 'Coffee and art', 'Dinner and drinks tonight'];
+
+const MODE_WORDS: Record<string, string> = { day: 'Day', night: 'Night', full_day: 'Full day' };
+
+type Brief = Record<string, unknown>;
+
+function perPerson(brief: Brief): number | null {
+  const amount = typeof brief.budget_amount === 'number' ? brief.budget_amount : null;
+  if (amount == null) return null;
+  const party = typeof brief.party_size === 'number' && brief.party_size > 0 ? brief.party_size : 1;
+  return brief.budget_basis === 'total' ? Math.floor(amount / party) : amount;
+}
+
+function BriefCard({ brief, currency }: { brief: Brief; currency: string }) {
+  const interests = Array.isArray(brief.interests)
+    ? (brief.interests as Array<{ interest: string }>).map((i) => i.interest.replace('_', ' '))
+    : [];
+  const parts: string[] = [];
+  const budget = perPerson(brief);
+  if (budget != null) parts.push(`${money(budget, currency)} pp`);
+  if (typeof brief.date === 'string') {
+    parts.push(new Date(`${brief.date}T12:00:00`).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' }));
+  }
+  if (typeof brief.mode === 'string') parts.push(MODE_WORDS[brief.mode] ?? brief.mode);
+  if (!parts.length && !interests.length) return null;
+  return (
+    <div className="brief-card" aria-label="Your plan so far">
+      {parts.map((p) => <span key={p} className="brief-card__part">{p}</span>)}
+      {interests.map((i) => <span key={i} className="brief-card__part brief-card__part--interest">{i}</span>)}
+    </div>
+  );
+}
+
+function ChipRow({ chips, disabled, onSend }: { chips: Chip[]; disabled: boolean; onSend: (chip: Chip) => void }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [asking, setAsking] = useState<string | null>(null); // a chip with no value: "Custom", "Pick a date"
+  const [value, setValue] = useState('');
+  const fieldOf = (c: Chip) => (c.payload as { field?: string }).field;
+  const interests = chips.length > 0 && chips.every((c) => fieldOf(c) === 'interests');
+
+  if (asking) {
+    const isDate = asking === 'date';
+    const submit = (e: FormEvent) => {
+      e.preventDefault();
+      if (!value) return;
+      onSend({ label: value, payload: { field: asking, value: isDate ? value : Number(value) } });
+      setAsking(null);
+      setValue('');
+    };
+    return (
+      <form className="chip-row chip-row--ask" onSubmit={submit}>
+        <input
+          className="input" aria-label={isDate ? 'Date' : 'Budget per person'} autoFocus
+          type={isDate ? 'date' : 'number'} min={isDate ? undefined : 0} value={value} onChange={(e) => setValue(e.target.value)}
+        />
+        <button className="btn btn--primary" type="submit" disabled={!value || disabled}>OK</button>
+        <button className="btn btn--ghost" type="button" onClick={() => setAsking(null)}>Back</button>
+      </form>
+    );
+  }
+
+  if (interests) {
+    const keys = chips.map((c) => ((c.payload as { value: string[] }).value ?? [])[0]);
+    const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
+    return (
+      <div className="chip-row" role="group" aria-label="Interests">
+        {chips.map((c, i) => (
+          <button
+            key={c.label} type="button" className="chip"
+            aria-pressed={picked.includes(keys[i])} disabled={disabled} onClick={() => toggle(keys[i])}
+          >{c.label}</button>
+        ))}
+        <button
+          type="button" className="btn btn--primary chip-row__done" disabled={disabled || picked.length === 0}
+          onClick={() => {
+            onSend({ label: picked.map((k) => k.replace('_', ' ')).join(', '), payload: { field: 'interests', value: picked } });
+            setPicked([]);
+          }}
+        >Done</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="chip-row">
+      {chips.map((c) => {
+        const payload = c.payload as { field?: string; value?: unknown };
+        const needsValue = payload.field && payload.value === null;
+        return (
+          <button
+            key={c.label} type="button" className="chip" disabled={disabled}
+            onClick={() => (needsValue ? setAsking(payload.field as string) : onSend(c))}
+          >{c.label}</button>
+        );
+      })}
+    </div>
+  );
+}
+
+function LegRow({ leg, currency }: { leg: Leg; currency: string }) {
+  const Icon = leg.mode === 'walk' ? Footprints : leg.mode === 'drive' ? Car : CarTaxiFront;
+  const words = leg.mode === 'walk' ? 'Walk' : leg.mode === 'drive' ? 'Drive' : 'E-hailing';
+  const cost = leg.mode === 'walk' ? null : range(leg.cost_min, leg.cost_max, currency);
+  return (
+    <li className="leg">
+      <Icon size={14} aria-hidden="true" />
+      <span>{words} · {leg.minutes} min{cost ? ` · ${cost}` : leg.mode === 'e_hailing' ? ' · price not confirmed' : ''}</span>
+    </li>
+  );
+}
+
+function StopCard({ stop, currency }: { stop: Stop; currency: string }) {
+  const [showBasis, setShowBasis] = useState(false);
+  const cost = range(stop.cost_min, stop.cost_max, currency);
+  return (
+    <li className="stop">
+      <div className="stop__time">{stop.start_time}</div>
+      <div className="stop__body">
+        <h3 className="stop__name">{stop.name}</h3>
+        {stop.area && <div className="stop__area"><MapPin size={12} aria-hidden="true" /> {stop.area}</div>}
+        <p className="stop__why">{stop.why}</p>
+        {stop.tip && <p className="stop__tip">Tip: {stop.tip}</p>}
+        <div className="stop__meta">
+          <button type="button" className="stop__cost" onClick={() => setShowBasis((s) => !s)} aria-expanded={showBasis}>
+            {cost ?? 'Price not confirmed'}
+          </button>
+          {stop.rating != null && <span className="stop__rating">★ {stop.rating.toFixed(1)}</span>}
+          {stop.badges?.filter((b) => b !== 'price not confirmed').map((b) => <span key={b} className="tag">{b}</span>)}
+          {stop.maps_url && (
+            <a className="stop__maps" href={stop.maps_url} target="_blank" rel="noreferrer">
+              Open in Google Maps <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+        {showBasis && <p className="stop__basis">Estimate per person, from: {stop.cost_basis.replaceAll('_', ' ')}</p>}
+        {stop.sources?.map((s) => (
+          <p key={s.url} className="stop__source">Source: <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> ({s.licence})</p>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+export default function ChatPage() {
+  const { city: cityParam } = useParams();
+  const planning = usePlanning();
+  const cities = useCities();
+  const citySlug = cityParam || planning.city;
+  const city = cityBySlug(cities, citySlug);
+  const { ensureGuest, signedIn } = useSession();
+  const { requireAccount, noteEngagement } = useAccountPrompt();
+  const [text, setText] = useState('');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  const getToken = useCallback(() => ensureGuest() as Promise<string>, [ensureGuest]);
+  const onAccountRequired = useCallback(() => {
+    requireAccount(() => undefined, 'Create a free account to keep this plan in History.')();
+  }, [requireAccount]);
+  const chat = useChat({ city: citySlug, getToken, onAccountRequired });
+
+  const currency = chat.plan?.currency || city?.currency || 'ZAR';
+  const budget = perPerson(chat.brief);
+  const sum = useMemo(() => total(chat.stops), [chat.stops]);
+  const ready = Boolean(chat.plan) || chat.stops.length > 0;
+
+  const { city: planningCity, changeCity } = planning;
+  useEffect(() => {
+    if (city && city.slug !== planningCity) changeCity(city.slug);
+  }, [city, planningCity, changeCity]);
+  useEffect(() => {
+    if (chat.plan && !chat.plan.restored) setSheetOpen(true);
+  }, [chat.plan]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView?.({ block: 'end' });
+  }, [chat.lines, chat.status]);
+
+  if (cityParam && cities.length > 0 && !city) return <Navigate to="/chat" replace />;
+
+  const sendText = (e?: FormEvent) => {
+    e?.preventDefault();
+    const content = text.trim().slice(0, MAX_INPUT);
+    if (!content || chat.busy) return;
+    setText('');
+    noteEngagement();
+    void chat.send({ content }, content);
+  };
+  const sendChip = (chip: Chip) => {
+    noteEngagement();
+    void chat.send(chipMessage(chip), chip.label);
+  };
+  const confirm = () => void chat.send({ action: { action: 'looks_good' } }, 'Looks good');
+
+  const confirmed = chat.lines.some((l) => l.role === 'user' && l.text === 'Looks good') && chat.chips.length === 0;
+
+  return (
+    <div className="chat-page">
+      <section className="chat-panel" aria-label="Chat">
+        <header className="chat-panel__head">
+          <h1 className="chat-panel__title">Plan in {city?.name ?? 'your city'}</h1>
+          {chat.lines.length > 0 && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={chat.startOver}>
+              <RotateCcw size={14} aria-hidden="true" /> New plan
+            </button>
+          )}
+        </header>
+        {city?.status === 'beta' && <p className="chat-note">Beta: places here are less checked so far.</p>}
+        <BriefCard brief={chat.brief} currency={currency} />
+
+        <div className="chat-log" aria-live="polite">
+          {chat.lines.length === 0 && (
+            <div className="chat-empty">
+              <Sparkles size={20} aria-hidden="true" />
+              <p>Tell me what kind of day or night you want, and your budget. Or try one of these:</p>
+              <div className="chip-row">
+                {(STARTERS[citySlug] ?? DEFAULT_STARTERS).map((s) => (
+                  <button key={s} type="button" className="chip" disabled={chat.busy}
+                    onClick={() => { noteEngagement(); void chat.send({ content: s }, s); }}>{s}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {chat.lines.map((line) => (
+            <div key={line.id} className={`bubble bubble--${line.role} ${line.kind ? `bubble--${line.kind}` : ''}`}>{line.text}</div>
+          ))}
+          {chat.status && <div className="chat-status" role="status"><span className="dots" aria-hidden="true" /> {chat.status}</div>}
+          {chat.error?.retryable && (
+            <button type="button" className="btn btn--outline" onClick={chat.retry} disabled={chat.busy}>
+              <RotateCcw size={14} aria-hidden="true" /> Try again
+            </button>
+          )}
+          {chat.chips.length > 0 && <ChipRow key={chat.chips.map((c) => c.label).join('|')} chips={chat.chips} disabled={chat.busy} onSend={sendChip} />}
+          <div ref={bottom} />
+        </div>
+
+        <form className="chat-input" onSubmit={sendText}>
+          <label className="sr-only" htmlFor="chat-input">Message</label>
+          <input
+            id="chat-input" className="input" value={text} maxLength={MAX_INPUT} disabled={chat.busy}
+            placeholder={chat.busy ? 'Working on it…' : 'Type a message'} onChange={(e) => setText(e.target.value)}
+          />
+          {text.length > MAX_INPUT - 50 && <span className="chat-input__count">{MAX_INPUT - text.length}</span>}
+          <button className="btn btn--primary btn--icon" type="submit" aria-label="Send" disabled={chat.busy || !text.trim()}>
+            <Send size={16} aria-hidden="true" />
+          </button>
+        </form>
+      </section>
+
+      <section className={`plan-panel ${ready ? 'plan-panel--ready' : ''} ${sheetOpen ? 'plan-panel--open' : ''}`} aria-label="Your plan">
+        <button type="button" className="plan-panel__handle" onClick={() => setSheetOpen((o) => !o)} aria-expanded={sheetOpen}>
+          <span>{sheetOpen ? 'Hide plan' : `Your plan · ${chat.stops.length} stops · ${totalLine(sum, currency)}`}</span>
+          {sheetOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
+        </button>
+        {!ready ? (
+          <div className="plan-panel__empty">Your plan shows up here as soon as it's ready.</div>
+        ) : (
+          <div className="plan-panel__body">
+            <h2 className="plan-panel__title">{chat.plan?.title || 'Your plan'}</h2>
+            <p className={`plan-panel__total ${overBudget(sum, budget) ? 'plan-panel__total--over' : ''}`}>
+              {totalLine(sum, currency, budget)}{sum.max > 0 ? ' per person' : ''}
+            </p>
+            {chat.demo && <p className="chat-note">Demo: sample places, not checked live.</p>}
+            <ol className="timeline">
+              {chat.stops.map((stop) => (
+                <StopAndLeg key={`${stop.index}-${stop.name}`} stop={stop} currency={currency} />
+              ))}
+            </ol>
+            {chat.plan?.notes?.map((n) => <p key={n} className="plan-panel__note">{n}</p>)}
+            {chat.stops.length > 0 && !chat.demo && <GoogleAttribution className="plan-panel__attribution" />}
+            {chat.plan && !confirmed && (
+              <button type="button" className="btn btn--primary plan-panel__save" disabled={chat.busy}
+                onClick={signedIn ? confirm : requireAccount(confirm, 'Create a free account to save this plan to History.')}>
+                Save to History
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function StopAndLeg({ stop, currency }: { stop: Stop; currency: string }) {
+  return (
+    <>
+      <StopCard stop={stop} currency={currency} />
+      {stop.travel_to_next && <LegRow leg={stop.travel_to_next} currency={currency} />}
+    </>
+  );
+}
