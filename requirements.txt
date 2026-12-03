@@ -1,24 +1,24 @@
 # Pinned to the versions the test suite runs against, so a deploy installs
 # exactly what was tested.
-fastapi==0.162.5
+fastapi==0.165.0
 uvicorn[standard]==0.54.0
-sqlalchemy==2.1.8
+sqlalchemy==2.1.9
 alembic==1.20.1
 python-dotenv==1.2.4
-openai==3.50.0
-pydantic==2.14.3
-pydantic-settings==2.16.2
-email-validator==2.3.0
+openai==3.60.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+email-validator==2.4.0
 psycopg2-binary==2.9.13
 bcrypt==5.0.0
 PyJWT==2.15.1
 slowapi==0.1.10
-sentry-sdk[fastapi]==2.75.0  # error tracking, off unless OTB_SENTRY_DSN is set
-httpx==0.28.1
-PyYAML==6.0.3  # app/data/*.yaml
+sentry-sdk[fastapi]==3.0.1  # error tracking, off unless OTB_SENTRY_DSN is set
+httpx==0.29.0
+PyYAML==6.0.4  # app/data/*.yaml
 tzdata==2026.6  # IANA time zones for zoneinfo; Windows has no system copy
 
 # --- Dev / test only (not needed to run the API in production) ---
 pytest==9.2.0
-duckdb==2.0.0  # the places catalogue job (#119) and its tests; never imported by the API
+duckdb==2.0.1  # the places catalogue job (#119) and its tests; never imported by the API
 pytest-asyncio==1.5.0
