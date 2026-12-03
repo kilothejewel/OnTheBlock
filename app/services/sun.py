@@ -17,8 +17,7 @@ from app.core.cities import City
 _SUNSET_ZENITH = math.radians(90.833)
 
 
-def sunset(city: City, on: date) -> time:
-    """The city's local sunset time on that date, to the minute."""
+def _event(city: City, on: date, setting: bool) -> time:
     gamma = 2 * math.pi / 365 * (on.timetuple().tm_yday - 1)
     eqtime = 229.18 * (
         0.000075 + 0.001868 * math.cos(gamma) - 0.032077 * math.sin(gamma)
@@ -32,6 +31,18 @@ def sunset(city: City, on: date) -> time:
     lat = math.radians(city.lat)
     cos_ha = math.cos(_SUNSET_ZENITH) / (math.cos(lat) * math.cos(decl)) - math.tan(lat) * math.tan(decl)
     hour_angle = math.degrees(math.acos(max(-1.0, min(1.0, cos_ha))))
+    if not setting:
+        hour_angle = -hour_angle
     minutes_utc = 720 - 4 * (city.lng - hour_angle) - eqtime  # longitude positive east
     at_utc = datetime(on.year, on.month, on.day, tzinfo=timezone.utc) + timedelta(minutes=round(minutes_utc))
     return at_utc.astimezone(ZoneInfo(city.timezone)).time().replace(second=0, microsecond=0)
+
+
+def sunset(city: City, on: date) -> time:
+    """The city's local sunset time on that date, to the minute."""
+    return _event(city, on, setting=True)
+
+
+def sunrise(city: City, on: date) -> time:
+    """The city's local sunrise time on that date, to the minute."""
+    return _event(city, on, setting=False)

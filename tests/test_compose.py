@@ -73,6 +73,8 @@ async def test_the_models_picks_become_stops_with_code_owned_times_and_costs():
     assert plan.stops[1].tip == "Book the garden."
     assert plan.stops[0].slot.start.hour == 9 and plan.stops[1].cost.basis
     assert [a.candidate.name for a in plan.stops[0].alternatives] == ["Table Mountain"]
+    [leg] = plan.legs  # one leg between the two Stops (#97), leaving when the first Slot ends
+    assert leg.mode in ("walk", "e_hailing") and leg.minutes >= 1
 
 
 async def test_a_key_outside_the_enum_is_retried_once_then_that_slot_gets_the_template(outbound_http, monkeypatch):

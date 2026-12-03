@@ -19,8 +19,9 @@ What the model can still get wrong is fixed here, not passed on:
 - copy that used a guide snippet carries the snippet's source link
   (CC BY-SA credit, #111).
 
-Times come from the Skeleton and costs from the cost model; travel legs are
-added by the validator (#99).
+Times come from the Skeleton, costs from the cost model and the legs between
+Stops from app/services/legs.py (#97); the validator (#99) recomputes them
+after any swap.
 """
 
 import logging
@@ -32,6 +33,7 @@ from app.schemas.brief import Brief
 from app.schemas.llm import Candidate, ComposedStop, LLMMeta, SkeletonSlot, Snippet
 from app.services.areas import areas_for
 from app.services.costs import Cost, estimate_stop
+from app.services.legs import Leg, plan_legs
 from app.services.llm import llm as default_llm
 from app.services.llm import template_stop, template_title
 from app.services.retrieval import GuideSnippet
@@ -75,6 +77,7 @@ class ComposedPlan:
     stops: List[PlanStop]
     meta: LLMMeta
     empty_slots: List[int] = field(default_factory=list)  # no candidates at all: the validator (#99) decides
+    legs: List[Leg] = field(default_factory=list)  # legs[i] goes from stops[i] to stops[i + 1] (#97)
     template_slots: List[int] = field(default_factory=list)  # copy from the rules template
 
 
@@ -189,7 +192,8 @@ async def compose(slots: Sequence[Slot], ranked: Dict[int, List[Scored]], brief:
 
     if result.missing:
         log.info("compose fell back to the template for some Slots", extra={"slots": result.missing})
-    return ComposedPlan(title=result.title, stops=stops, meta=result.meta, empty_slots=sorted(empty), template_slots=templated)
+    return ComposedPlan(title=result.title, stops=stops, meta=result.meta, empty_slots=sorted(empty), template_slots=templated,
+                        legs=plan_legs(stops, brief))
 
 
 async def compose_one(index: int, slot: Slot, ranked: Sequence[Scored], brief: Brief, *, exclude: Set[int] = frozenset(),
