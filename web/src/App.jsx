@@ -5,8 +5,9 @@ import AuthPage from './pages/AuthPage';
 import Layout, { RequireAuth } from './pages/Layout';
 import { DiscoverPage, NotFoundPage, PlanPage, SavedPage, TripPage, TripsPage } from './pages/Pages';
 
-// Every screen has a URL. Discover and the planner are open to everyone; the
-// account screens (History, Favorites) send signed-out visitors to /login and back.
+// Every screen has a URL. / opens on the planner, and Discover and the planner
+// are open to everyone (no login wall, #126); the account screens (History,
+// Favorites) offer a free account to visitors without one.
 // The old /trips and /saved addresses redirect, so saved links keep working.
 // Each screen's state lives in state/providers.jsx, not here.
 function OldTripLink() {
@@ -20,7 +21,7 @@ export function AppRoutes() {
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/signup" element={<AuthPage mode="register" />} />
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="/discover" replace />} />
+        <Route index element={<Navigate to="/plan" replace />} />
         <Route path="discover" element={<DiscoverPage />} />
         <Route path="plan" element={<PlanPage />} />
         <Route path="plan/:city" element={<PlanPage />} />

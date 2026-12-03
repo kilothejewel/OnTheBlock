@@ -221,11 +221,18 @@ describe('in the app', () => {
     expect(calls.find((c) => c.key === 'POST /city-requests').body).toEqual({ text: 'Hermanus' });
   });
 
-  it('signed out, "Request this city" asks you to sign in first', async () => {
+  it('signed out, "Request this city" starts a guest session and sends it (no account needed)', async () => {
+    resetCities();
+    const calls = fakeApi({
+      'GET /cities': [200, CITIES], 'POST /auth/guest': [201, { access_token: 'guest.payload.sig', token_type: 'bearer', is_guest: true }],
+      'POST /city-requests': [201, { id: 2, text: 'Hermanus', created_at: '2026-12-03T10:00:00' }],
+    });
     renderApp('/plan', { token: '', username: '' });
     const input = await cityBox();
     type(input, 'Hermanus');
     fireEvent.click(screen.getByRole('button', { name: 'Request this city' }));
-    await vi.waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/login'));
+    expect(await screen.findByText("Thanks, we've noted Hermanus.")).toBeTruthy();
+    expect(calls.map((c) => c.key)).toEqual(expect.arrayContaining(['POST /auth/guest', 'POST /city-requests']));
+    expect(screen.getByTestId('where').textContent).toBe('/plan');
   });
 });

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Toast, WakingBanner } from '../components/Feedback';
+import AuthSheet from '../components/AuthSheet';
 import { apiFetch } from '../lib/api';
 import { useServerWaking } from '../lib/useServerWaking';
 import { cityBySlug, rememberCity, storedCity, useCities } from '../lib/cities';
 import { PERIODS } from '../lib/places';
-import { LibraryContext, PlanningContext, SessionContext, ToastContext, useLibrary, useSession, useToast } from './contexts';
+import { countEngagement, shouldShowSoftPrompt, snoozeSoftPrompt, softPromptSnoozed } from '../lib/accountPrompt';
+import { AccountPromptContext, LibraryContext, PlanningContext, SessionContext, ToastContext, useAccountPrompt, useLibrary, useSession, useToast } from './contexts';
+import { useAuthSubmit } from './useAuthSubmit';
 
 function ToastProvider({ children }) {
   const waking = useServerWaking();
@@ -34,9 +37,44 @@ function ToastProvider({ children }) {
   );
 }
 
+const GUEST_KEY = 'otb_guest_token';
+
+function storedGuestToken() {
+  try {
+    const token = localStorage.getItem(GUEST_KEY) || '';
+    return token.split('.').length === 3 ? token : '';
+  } catch {
+    return '';
+  }
+}
+
+function storeGuestToken(token) {
+  try {
+    if (token) localStorage.setItem(GUEST_KEY, token);
+    else localStorage.removeItem(GUEST_KEY);
+  } catch {
+    // storage unavailable: a guest for this tab only
+  }
+}
+
+// The account token, or a guest token (#125): visitors use the planner before
+// they have an account. The guest session starts the first time something needs
+// it, and the visitor never sees the word "guest" unless they choose it.
 function SessionProvider({ initialSession, children }) {
   const { notify } = useToast();
   const [session, setSession] = useState(initialSession);
+  const [guestToken, setGuestToken] = useState(storedGuestToken);
+  const guestRequest = useRef(null);
+  // The tokens requests use, read at send time: an action kept from before a
+  // sign-in (requireAccount) must send the new account token, not the old one.
+  const tokenRef = useRef(initialSession.token);
+  const guestRef = useRef(guestToken);
+
+  const forgetGuest = useCallback(() => {
+    storeGuestToken('');
+    guestRef.current = '';
+    setGuestToken('');
+  }, []);
 
   const signIn = useCallback((token, username) => {
     try {
@@ -45,8 +83,10 @@ function SessionProvider({ initialSession, children }) {
     } catch {
       // storage unavailable: signed in for this tab only
     }
+    forgetGuest(); // the API claimed the guest when it was sent with the sign-up
+    tokenRef.current = token;
     setSession({ token, username });
-  }, []);
+  }, [forgetGuest]);
 
   const signOut = useCallback(() => {
     try {
@@ -55,28 +95,143 @@ function SessionProvider({ initialSession, children }) {
     } catch {
       // nothing stored
     }
+    forgetGuest();
+    tokenRef.current = '';
     setSession({ token: '', username: '' });
+  }, [forgetGuest]);
+
+  // One guest session per visitor; concurrent callers share the same request.
+  const ensureGuest = useCallback(async () => {
+    if (tokenRef.current) return tokenRef.current;
+    if (guestRef.current) return guestRef.current;
+    if (!guestRequest.current) {
+      guestRequest.current = apiFetch('/auth/guest', { method: 'POST', body: {} })
+        .then(({ access_token: jwt }) => {
+          storeGuestToken(jwt);
+          guestRef.current = jwt;
+          setGuestToken(jwt);
+          return jwt;
+        })
+        .finally(() => { guestRequest.current = null; });
+    }
+    return guestRequest.current;
   }, []);
 
-  const { token } = session;
-  // Signed-in request. A 401 means the token expired or is invalid, so sign out.
-  const api = useCallback(async (path, options = {}) => {
+  // A request with the account token, or the guest token when there's no account.
+  // A 401 on an account token means it expired, so sign out; on a guest token
+  // (not "account_required", which asks for an account) the guest is gone.
+  const send = useCallback(async (path, options, bearer) => {
     try {
-      return await apiFetch(path, { ...options, token });
+      return await apiFetch(path, { ...options, token: bearer });
     } catch (err) {
-      if (err.status === 401 && token) {
-        signOut();
-        notify('Your session has expired. Please log in again.', 'warning');
+      if (err.status === 401 && err.code !== 'account_required') {
+        if (bearer && bearer === tokenRef.current) {
+          signOut();
+          notify('Your session has expired. Please sign in again.', 'warning');
+        } else if (bearer) {
+          forgetGuest();
+        }
       }
       throw err;
     }
-  }, [token, signOut, notify]);
+  }, [signOut, forgetGuest, notify]);
+
+  const api = useCallback((path, options = {}) => send(path, options, tokenRef.current || guestRef.current), [send]);
+  const actorApi = useCallback(async (path, options = {}) => send(path, options, await ensureGuest()), [send, ensureGuest]);
 
   const value = useMemo(
-    () => ({ ...session, signedIn: Boolean(session.token), signIn, signOut, api }),
-    [session, signIn, signOut, api],
+    () => ({ ...session, signedIn: Boolean(session.token), guestToken, signIn, signOut, api, actorApi, ensureGuest }),
+    [session, guestToken, signIn, signOut, api, actorApi, ensureGuest],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+// The sign-in sheet and what to do after signing in (#126). requireAccount(action,
+// reason) runs `action` straight away for an account; otherwise it keeps the
+// action, opens the sheet with the reason, and runs it once after sign-up or
+// sign-in, so "Save" doesn't need tapping twice. Closing the sheet drops the
+// action and leaves the page as it was.
+function AccountPromptProvider({ children }) {
+  const { signedIn, signIn, guestToken, ensureGuest } = useSession();
+  const { notify, reportError } = useToast();
+  const auth = useAuthSubmit();
+  const [sheet, setSheet] = useState(null); // { kind, reason, mode }
+  const pending = useRef(null);
+  const softShown = useRef(false);
+
+  const close = useCallback(() => {
+    pending.current = null;
+    auth.setError('');
+    setSheet(null);
+  }, [auth]);
+
+  const openSignIn = useCallback((mode = 'login', reason = 'Sign in to see your plans and favorite places.') => {
+    setSheet({ kind: 'action', reason, mode });
+  }, []);
+
+  const requireAccount = useCallback((action, reason = 'Create a free account to save this.') => (...args) => {
+    if (signedIn) return action(...args);
+    pending.current = () => action(...args);
+    setSheet({ kind: 'action', reason, mode: 'register' });
+    return undefined;
+  }, [signedIn]);
+
+  const noteEngagement = useCallback(() => {
+    const count = countEngagement();
+    if (shouldShowSoftPrompt({ count, signedIn, snoozed: softPromptSnoozed(), shownThisVisit: softShown.current })) {
+      softShown.current = true;
+      setSheet((current) => current || { kind: 'soft', reason: '', mode: 'register' });
+    }
+  }, [signedIn]);
+
+  const submit = useCallback(async (mode) => {
+    const result = await auth.submit(mode, guestToken);
+    if (!result) return;
+    const action = pending.current;
+    pending.current = null;
+    setSheet(null);
+    auth.setForm((f) => ({ ...f, password: '' }));
+    signIn(result.jwt, result.name);
+    notify(mode === 'register' ? `Welcome to On the Block, ${result.name}!` : `Welcome back, ${result.name}!`, 'success');
+    if (action) {
+      // After the new token is in place: the action's request uses the account.
+      setTimeout(async () => {
+        try {
+          await action();
+        } catch (err) {
+          reportError(err, "Couldn't finish that. Please try again.");
+        }
+      }, 0);
+    }
+  }, [auth, guestToken, signIn, notify, reportError]);
+
+  const continueAsGuest = useCallback(async () => {
+    snoozeSoftPrompt();
+    setSheet(null);
+    try {
+      await ensureGuest();
+    } catch {
+      // the next action that needs it will try again
+    }
+  }, [ensureGuest]);
+
+  const value = useMemo(() => ({ requireAccount, openSignIn, noteEngagement }), [requireAccount, openSignIn, noteEngagement]);
+  return (
+    <AccountPromptContext.Provider value={value}>
+      {children}
+      {sheet && (
+        <AuthSheet
+          kind={sheet.kind}
+          reason={sheet.reason}
+          initialMode={sheet.mode}
+          auth={auth}
+          onSubmit={submit}
+          onClose={close}
+          onContinueAsGuest={continueAsGuest}
+        />
+      )}
+    </AccountPromptContext.Provider>
+  );
 }
 
 function LibraryProvider({ children }) {
@@ -151,7 +306,8 @@ function LibraryProvider({ children }) {
 }
 
 function PlanningProvider({ children }) {
-  const { token, api } = useSession();
+  const { token, api, actorApi } = useSession();
+  const { requireAccount } = useAccountPrompt();
   const { addTrip } = useLibrary();
   const { notify, reportError } = useToast();
 
@@ -211,24 +367,34 @@ function PlanningProvider({ children }) {
   }, [api, city, reportError, searchQuery]);
 
   const generate = useCallback(async () => {
-    setGenerating(true);
-    setPreviewItinerary(null);
-    setPlanError(null);
-    window.scrollTo({ top: 0 });
-    try {
-      /** @type {import('../lib/api').GeneratedPlan} */
-      const itinerary = await api('/itineraries/generate', {
-        method: 'POST',
-        body: { city, budget, duration_days: Number(duration), preferences },
-      });
-      setPreviewItinerary(itinerary);
-    } catch (err) {
-      if (err.retryable) setPlanError({ message: err.message || "Couldn't plan that day. Please try again." });
-      else reportError(err, "Couldn't plan that day. Please try again.");
-    } finally {
-      setGenerating(false);
-    }
-  }, [api, budget, city, duration, preferences, reportError]);
+    const attempt = async () => {
+      setGenerating(true);
+      setPreviewItinerary(null);
+      setPlanError(null);
+      window.scrollTo({ top: 0 });
+      try {
+        // Guests can plan (#125): without an account this starts a guest session.
+        /** @type {import('../lib/api').GeneratedPlan} */
+        const itinerary = await actorApi('/itineraries/generate', {
+          method: 'POST',
+          body: { city, budget, duration_days: Number(duration), preferences },
+        });
+        setPreviewItinerary(itinerary);
+      } catch (err) {
+        if (err.code === 'account_required') {
+          // A guest's 2nd Plan today: ask for an account, then plan without another tap.
+          requireAccount(attempt, 'Create a free account for more Plans today.')();
+        } else if (err.retryable) {
+          setPlanError({ message: err.message || "Couldn't plan that day. Please try again." });
+        } else {
+          reportError(err, "Couldn't plan that day. Please try again.");
+        }
+      } finally {
+        setGenerating(false);
+      }
+    };
+    await attempt();
+  }, [actorApi, budget, city, duration, preferences, reportError, requireAccount]);
 
   // Add one of the user's Saved places to the unsaved Plan.
   const addStop = useCallback((place, day, periodId) => {
@@ -292,9 +458,11 @@ export function AppProviders({ initialSession, children }) {
   return (
     <ToastProvider>
       <SessionProvider initialSession={initialSession}>
-        <LibraryProvider>
-          <PlanningProvider>{children}</PlanningProvider>
-        </LibraryProvider>
+        <AccountPromptProvider>
+          <LibraryProvider>
+            <PlanningProvider>{children}</PlanningProvider>
+          </LibraryProvider>
+        </AccountPromptProvider>
       </SessionProvider>
     </ToastProvider>
   );

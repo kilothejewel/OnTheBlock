@@ -927,6 +927,10 @@ body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + e
   padding-bottom: env(safe-area-inset-bottom);
 }
 @media (min-width: 768px) { .sheet { border-radius: var(--radius-lg); } }
+/* The sign-in sheet (#126) */
+.auth-sheet__reason { margin: 0; }
+.auth-sheet__foot { margin-top: 8px; }
+.gate__actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 20px 12px; }
 .sheet__title { font-size: 20px; font-weight: 700; }
 .sheet__body { padding: 0 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }

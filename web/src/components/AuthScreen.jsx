@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { ArrowRight, LoaderCircle, CircleAlert } from 'lucide-react';
 import Logo from './Logo';
+import AuthForm from './AuthForm';
 import { AUTH_PHOTO } from '../lib/places';
 
 export default function AuthScreen({ authMode, onModeChange, authForm, setAuthForm, authLoading, authError, onSubmit }) {
   // If the photo can't load (offline, blocked), the panel stays solid brand red.
   const [photoFailed, setPhotoFailed] = useState(false);
   const isLogin = authMode === 'login';
-  const update = (key) => (e) => setAuthForm((f) => ({ ...f, [key]: e.target.value }));
 
   return (
     <div className="auth">
@@ -29,13 +28,13 @@ export default function AuthScreen({ authMode, onModeChange, authForm, setAuthFo
             </h1>
             <p className="muted">
               {isLogin
-                ? 'Log in to see your saved trips and places.'
+                ? 'Sign in to see your plans and favorite places.'
                 : 'Save places you love and plan days out that fit your budget.'}
             </p>
           </div>
 
           <div className="segmented" role="radiogroup" aria-label="Account">
-            {[['login', 'Log in'], ['register', 'Sign up']].map(([mode, label]) => (
+            {[['register', 'Create account'], ['login', 'Sign in']].map(([mode, label]) => (
               <button
                 key={mode}
                 type="button"
@@ -49,85 +48,14 @@ export default function AuthScreen({ authMode, onModeChange, authForm, setAuthFo
             ))}
           </div>
 
-          <form className="auth__form" onSubmit={onSubmit}>
-            {isLogin ? (
-              <div className="field">
-                <label className="field__label" htmlFor="auth-identifier">Email or username</label>
-                <input
-                  id="auth-identifier"
-                  className="input"
-                  type="text"
-                  autoComplete="username"
-                  placeholder="you@example.com"
-                  value={authForm.identifier}
-                  onChange={update('identifier')}
-                  required
-                />
-              </div>
-            ) : (
-              <>
-                <div className="field">
-                  <label className="field__label" htmlFor="auth-email">Email</label>
-                  <input
-                    id="auth-email"
-                    className="input"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={authForm.email}
-                    onChange={update('email')}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label className="field__label" htmlFor="auth-username">Username</label>
-                  <input
-                    id="auth-username"
-                    className="input"
-                    type="text"
-                    autoComplete="username"
-                    value={authForm.username}
-                    onChange={update('username')}
-                    required
-                    minLength={3}
-                    aria-describedby="auth-username-hint"
-                  />
-                  <span id="auth-username-hint" className="field__hint">At least 3 characters.</span>
-                </div>
-              </>
-            )}
-
-            <div className="field">
-              <label className="field__label" htmlFor="auth-password">Password</label>
-              <input
-                id="auth-password"
-                className="input"
-                type="password"
-                autoComplete={isLogin ? 'current-password' : 'new-password'}
-                value={authForm.password}
-                onChange={update('password')}
-                required
-                minLength={isLogin ? undefined : 8}
-                aria-describedby={isLogin ? undefined : 'auth-password-hint'}
-              />
-              {!isLogin && <span id="auth-password-hint" className="field__hint">At least 8 characters.</span>}
-            </div>
-
-            {authError && (
-              <div className="form-error" role="alert">
-                <CircleAlert size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={authLoading}>
-              {authLoading ? (
-                <><LoaderCircle size={18} className="spinner" aria-hidden="true" /> {isLogin ? 'Logging in…' : 'Creating account…'}</>
-              ) : (
-                <>{isLogin ? 'Log in' : 'Create account'} <ArrowRight size={18} aria-hidden="true" /></>
-              )}
-            </button>
-          </form>
+          <AuthForm
+            authMode={authMode}
+            authForm={authForm}
+            setAuthForm={setAuthForm}
+            authLoading={authLoading}
+            authError={authError}
+            onSubmit={onSubmit}
+          />
         </div>
       </main>
     </div>

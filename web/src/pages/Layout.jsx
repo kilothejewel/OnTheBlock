@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet, useLocation, useNavigate } from 'react-router';
+import { LockKeyhole } from 'lucide-react';
+import { EmptyState } from '../components/Feedback';
 import { BottomNav, Footer, TopBar } from '../components/AppShell';
-import { useLibrary, useSession, useToast } from '../state/contexts';
+import { useAccountPrompt, useLibrary, useSession, useToast } from '../state/contexts';
 import { useCityControl } from '../state/useCityControl';
 
 // The tab a path belongs to: /history/12 is the History tab.
@@ -9,17 +11,40 @@ function tabOf(pathname) {
   return pathname.split('/')[1] || 'discover';
 }
 
-// Account screens (History, Favorites): signed-out visitors log in first, then come back.
+const GATES = {
+  history: { title: 'Your plans live here', body: 'Create a free account to keep the plans you make in History.' },
+  favorites: { title: 'Keep the places you love', body: 'Create a free account to save places to Favorites.' },
+};
+
+// Account screens (History, Favorites): signed-out visitors see what they'd
+// get and a way to sign up, not a redirect (#126). After signing in, this same
+// screen shows their things.
 export function RequireAuth() {
   const { signedIn } = useSession();
+  const { openSignIn } = useAccountPrompt();
   const location = useLocation();
-  if (!signedIn) return <Navigate to="/login" replace state={{ from: location }} />;
-  return <Outlet />;
+  if (signedIn) return <Outlet />;
+  const gate = GATES[tabOf(location.pathname)] || GATES.history;
+  return (
+    <EmptyState
+      icon={LockKeyhole}
+      title={gate.title}
+      action={(
+        <div className="gate__actions">
+          <button type="button" className="btn btn--primary" onClick={() => openSignIn('register', gate.body)}>Create a free account</button>
+          <button type="button" className="btn btn--ghost" onClick={() => openSignIn('login', gate.body)}>Sign in</button>
+        </div>
+      )}
+    >
+      {gate.body}
+    </EmptyState>
+  );
 }
 
 // The top bar, page and bottom nav around every screen except sign-in.
 export default function Layout() {
   const { username, signedIn, signOut } = useSession();
+  const { openSignIn } = useAccountPrompt();
   const { savedHotspots } = useLibrary();
   const { notify } = useToast();
   const location = useLocation();
@@ -34,8 +59,8 @@ export default function Layout() {
 
   const handleLogout = () => {
     signOut();
-    notify('Logged out.', 'info');
-    navigate('/discover');
+    notify('Signed out.', 'info');
+    navigate('/');
   };
 
   return (
@@ -47,7 +72,7 @@ export default function Layout() {
         savedCount={savedHotspots.length}
         username={signedIn ? username : ''}
         onLogout={handleLogout}
-        onLogin={() => navigate('/login', { state: { from: location } })}
+        onLogin={() => openSignIn('login')}
         cityControl={cityControl}
       />
       <main id="main" className="page" key={tab}>
