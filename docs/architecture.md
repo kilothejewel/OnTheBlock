@@ -33,7 +33,7 @@ Some code names still predate the [glossary](../GLOSSARY.md): `Itinerary` is a P
 
 ### Places catalogue
 
-Candidates for a Plan come from each city's own catalogue, the `places` table, built offline from open data by `scripts/catalogue/ingest.py` (#119, [ADR 0007](adr/0007-data-sources-and-licences.md)). The **Places catalogue** GitHub Action (`.github/workflows/catalogue.yml`, run by hand for now) reads Overture Maps places, and Foursquare OS Places when given, for the city's bounds with DuckDB. It keeps places that map to an Interest, merges duplicates, assigns Areas and upserts by source id. The API never imports DuckDB. Google is only used to match a place ID (#120) and to check the final Stops live (#93).
+Candidates for a Plan come from each city's own catalogue, the `places` table, built offline from open data by `scripts/catalogue/ingest.py` (#119, [ADR 0007](adr/0007-data-sources-and-licences.md)). The **Places catalogue** GitHub Action (`.github/workflows/catalogue.yml`, run by hand for now) reads Overture Maps places, and Foursquare OS Places when given, for the city's bounds with DuckDB. It keeps places that map to an Interest, merges duplicates, assigns Areas and upserts by source id. The API never imports DuckDB. Google is only used to match a place ID and to check the final Stops live (#93). The **Google ID matching** Action (`.github/workflows/google-matching.yml`, `scripts/catalogue/match_google.py`, #120) runs after it: Text Search with the `places.id` field mask only (the free IDs-only SKU), a 100 m box around each place, and a match only when exactly one result comes back. Unmatched places are retried after 30 days and are never Plan candidates.
 
 ### How a Plan is generated
 

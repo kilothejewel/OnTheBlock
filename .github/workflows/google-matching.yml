@@ -1,0 +1,61 @@
+name: Google ID matching
+
+# Gives catalogue places their Google place IDs with the free IDs-only Text
+# Search (scripts/catalogue/match_google.py, #120). Run after the Places
+# catalogue job. Never on the API host: it writes straight to the database in
+# the DATABASE_URL secret and uses the otb-matching key (#44), which lives only
+# here. Safe to re-run: it carries on where the last run stopped.
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: City slug from app/data/cities.yaml
+        required: true
+        default: cape-town
+      limit:
+        description: Most places to try in this run (each is one free IDs-only search)
+        required: true
+        default: "1000"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-matching-${{ inputs.city }}
+  cancel-in-progress: false
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Migrate the database
+        run: python -m app.migrate
+        env:
+          OTB_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OTB_SECRET_KEY: matching-job-only
+
+      - name: Match
+        run: python -m scripts.catalogue.match_google --city "${{ inputs.city }}" --limit "${{ inputs.limit }}" --report matching-report.json
+        env:
+          OTB_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OTB_SECRET_KEY: matching-job-only
+          OTB_GOOGLE_MATCHING_KEY: ${{ secrets.GOOGLE_MATCHING_KEY }}
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: matching-report-${{ inputs.city }}
+          path: matching-report.json
+          if-no-files-found: ignore
