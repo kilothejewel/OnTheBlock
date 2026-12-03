@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Heart, MapPin, Sparkles, Compass } from 'lucide-react';
+import { ArrowRight, History, Heart, MapPin, Sparkles, Compass } from 'lucide-react';
 import PlacePhoto from './PlacePhoto';
 import PlaceCard from './PlaceCard';
 import { EmptyState } from './Feedback';
@@ -8,15 +8,15 @@ export function TripsView({ trips, onOpen, onPlan }) {
   return (
     <>
       <section className="page-header">
-        <span className="eyebrow">Your trips</span>
-        <h1 className="page-title">Saved trips</h1>
+        <span className="eyebrow">History</span>
+        <h1 className="page-title">Your plans</h1>
         <p className="page-lede">Every plan you've saved, ready for the day you go.</p>
       </section>
 
       {trips.length === 0 ? (
         <EmptyState
-          icon={CalendarDays}
-          title="No trips yet"
+          icon={History}
+          title="No plans yet"
           action={(
             <button type="button" className="btn btn--primary btn--lg" onClick={onPlan}>
               <Sparkles size={18} aria-hidden="true" /> Plan a day
@@ -70,22 +70,22 @@ export function SavedView({ places, onToggleSave, onDiscover }) {
   return (
     <>
       <section className="page-header">
-        <span className="eyebrow">Saved</span>
-        <h1 className="page-title">Saved places</h1>
+        <span className="eyebrow">Favorites</span>
+        <h1 className="page-title">Your favorite places</h1>
         <p className="page-lede">Your shortlist. Add any of these to a day plan from the planner.</p>
       </section>
 
       {places.length === 0 ? (
         <EmptyState
           icon={Heart}
-          title="Nothing saved yet"
+          title="No favorites yet"
           action={(
             <button type="button" className="btn btn--primary btn--lg" onClick={onDiscover}>
               <Compass size={18} aria-hidden="true" /> Discover places
             </button>
           )}
         >
-          Tap Save on any place in Discover and it will show up here.
+          Tap the heart on any place in Discover and it will show up here.
         </EmptyState>
       ) : (
         <div className="grid">

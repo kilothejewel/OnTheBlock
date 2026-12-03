@@ -56,9 +56,9 @@ _Avoid_: Item, activity, entry
 The role a Stop fills in a Plan, such as breakfast, activity, lunch, dinner or nightlife.
 _Avoid_: Category (for this meaning)
 
-**Trip**:
-Where a user's saved Plans live. A collection, not a separate kind of outing.
-_Avoid_: Itinerary
+**History**:
+Where a user's past chats and saved Plans live (called Trips until Dec 2026). A collection, not a separate kind of outing.
+_Avoid_: Trips, Itinerary
 
 ## Places
 
@@ -66,18 +66,18 @@ _Avoid_: Itinerary
 A real venue or landmark in a city, as known to Google Places.
 _Avoid_: Spot, venue, location
 
-**Saved place**:
-A Place a user has chosen to keep.
-_Avoid_: Hotspot, favourite
+**Favorite**:
+A Place a user has chosen to keep, with an optional private note and a Been here mark (called a Saved place until Dec 2026). In code: `favourite` for the API, `hotspot` in the old tables.
+_Avoid_: Saved place, Hotspot
 
 ## Access
 
 **Guest**:
-Someone using the app without an Account: a session with no email, name or password that can chat and plan (one Plan a day) but can't keep Trips or Saved places. Signing up or logging in keeps their chats.
+Someone using the app without an Account: a session with no email, name or password that can chat and plan (one Plan a day) but can't keep Favorites or Plans past 30 days. Signing up or logging in keeps their chats.
 _Avoid_: Guest account, demo account, anonymous user
 
 **Account**:
-A user with a username, email and password, who can keep Trips and Saved places.
+A user with a username, email and password, who can keep Favorites and Plans in History.
 _Avoid_: Registered user, member
 
 **Demo data**:

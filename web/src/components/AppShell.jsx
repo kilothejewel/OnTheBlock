@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Compass, Sparkles, CalendarDays, Heart, LogIn, LogOut } from 'lucide-react';
+import { Compass, Sparkles, History, Heart, LogIn, LogOut } from 'lucide-react';
 import Logo from './Logo';
 
-// id is the first part of the tab's path (/trips/12 is the Trips tab).
+// id is the first part of the tab's path (/history/12 is the History tab).
 const TABS = [
   { id: 'discover', path: '/discover', label: 'Discover', Icon: Compass },
   { id: 'plan', path: '/plan', label: 'Plan', Icon: Sparkles },
-  { id: 'trips', path: '/trips', label: 'Trips', Icon: CalendarDays },
-  { id: 'saved', path: '/saved', label: 'Saved', Icon: Heart },
+  { id: 'history', path: '/history', label: 'History', Icon: History },
+  { id: 'favorites', path: '/favorites', label: 'Favorites', Icon: Heart },
 ];
 
 function AccountMenu({ username, onLogout }) {
@@ -76,7 +76,7 @@ export function TopBar({ activeTab, onNavigate, savedCount, username, onLogout, 
             >
               <Icon size={18} aria-hidden="true" />
               {label}
-              {id === 'saved' && savedCount > 0 && <span className="count-badge">{savedCount}</span>}
+              {id === 'favorites' && savedCount > 0 && <span className="count-badge">{savedCount}</span>}
             </button>
           ))}
         </nav>
@@ -105,7 +105,7 @@ export function BottomNav({ activeTab, onNavigate, savedCount }) {
         >
           <Icon size={22} aria-hidden="true" />
           {label}
-          {id === 'saved' && savedCount > 0 && <span className="bottomnav__badge">{savedCount}</span>}
+          {id === 'favorites' && savedCount > 0 && <span className="bottomnav__badge">{savedCount}</span>}
         </button>
       ))}
     </nav>
