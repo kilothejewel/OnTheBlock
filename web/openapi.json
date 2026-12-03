@@ -1160,6 +1160,43 @@
         ],
         "title": "ActionIn"
       },
+      "ActionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "website",
+              "call",
+              "maps",
+              "ask_else",
+              "retry",
+              "plan"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "ActionOut"
+      },
       "AnswerEvent": {
         "properties": {
           "demo": {
@@ -1861,6 +1898,9 @@
                 "$ref": "#/components/schemas/AnswerEvent"
               },
               {
+                "$ref": "#/components/schemas/FallbackEvent"
+              },
+              {
                 "$ref": "#/components/schemas/ErrorEvent"
               }
             ],
@@ -1871,6 +1911,7 @@
                 "answer": "#/components/schemas/AnswerEvent",
                 "brief": "#/components/schemas/BriefEvent",
                 "error": "#/components/schemas/ErrorEvent",
+                "fallback": "#/components/schemas/FallbackEvent",
                 "message": "#/components/schemas/MessageEvent",
                 "plan.change": "#/components/schemas/PlanChangeEvent",
                 "plan.done": "#/components/schemas/PlanDoneEvent",
@@ -2097,6 +2138,65 @@
           "message"
         ],
         "title": "ErrorEvent"
+      },
+      "FallbackEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "fallback",
+            "title": "Type",
+            "default": "fallback"
+          },
+          "level": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 2.0,
+            "title": "Level"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOut"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSource"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "text"
+        ],
+        "title": "FallbackEvent",
+        "description": "The fallback ladder (#170): 2 partial, 3 can't say, 4 off-topic, 5 emergency, 6 system trouble."
       },
       "GeneratedItinerary": {
         "properties": {

@@ -114,11 +114,12 @@ def test_typed_text_goes_through_understanding(client, auth_headers):
     assert ("message", "Hi! Let's plan something good.") in [(n, d.get("text")) for n, d in stream]
 
 
-def test_a_question_gets_an_honest_answer_for_now(client, auth_headers):
+def test_a_question_we_cant_answer_gets_an_honest_fallback(client, auth_headers):
     chat = new_chat(client, auth_headers)
     fill_brief(client, auth_headers, chat["id"])
     stream = send(client, auth_headers, chat["id"], content="Is Kirstenbosch good for kids?")
-    assert "answer" in [name for name, _ in stream]
+    fallback = dict(stream)["fallback"]
+    assert fallback["level"] == 3 and "won't guess" in fallback["text"]
 
 
 def test_another_users_chat_is_a_404(client, auth_headers):
@@ -170,4 +171,5 @@ def test_the_openapi_schema_documents_every_event(client):
     schema = client.get("/api/v1/openapi.json").json()
     stream = schema["components"]["schemas"]["ChatEventStream"]
     refs = {item["$ref"].rsplit("/", 1)[-1] for item in stream["properties"]["event"]["oneOf"]}
-    assert refs == {"StatusEvent", "BriefEvent", "MessageEvent", "StopEvent", "PlanChangeEvent", "PlanDoneEvent", "AnswerEvent", "ErrorEvent"}
+    assert refs == {"StatusEvent", "BriefEvent", "MessageEvent", "StopEvent", "PlanChangeEvent", "PlanDoneEvent", "AnswerEvent", "FallbackEvent",
+                    "ErrorEvent"}

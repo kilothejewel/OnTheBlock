@@ -507,6 +507,18 @@ export interface components {
             /** Stop */
             stop?: number | null;
         };
+        /** ActionOut */
+        ActionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "website" | "call" | "maps" | "ask_else" | "retry" | "plan";
+            /** Label */
+            label: string;
+            /** Url */
+            url?: string | null;
+        };
         /** AnswerEvent */
         AnswerEvent: {
             /**
@@ -764,7 +776,7 @@ export interface components {
          */
         ChatEventStream: {
             /** Event */
-            event: components["schemas"]["StatusEvent"] | components["schemas"]["BriefEvent"] | components["schemas"]["MessageEvent"] | components["schemas"]["StopEvent"] | components["schemas"]["PlanChangeEvent"] | components["schemas"]["PlanDoneEvent"] | components["schemas"]["AnswerEvent"] | components["schemas"]["ErrorEvent"];
+            event: components["schemas"]["StatusEvent"] | components["schemas"]["BriefEvent"] | components["schemas"]["MessageEvent"] | components["schemas"]["StopEvent"] | components["schemas"]["PlanChangeEvent"] | components["schemas"]["PlanDoneEvent"] | components["schemas"]["AnswerEvent"] | components["schemas"]["FallbackEvent"] | components["schemas"]["ErrorEvent"];
         };
         /** ChatMessageOut */
         ChatMessageOut: {
@@ -869,6 +881,38 @@ export interface components {
              * @default false
              */
             retryable?: boolean;
+        };
+        /**
+         * FallbackEvent
+         * @description The fallback ladder (#170): 2 partial, 3 can't say, 4 off-topic, 5 emergency, 6 system trouble.
+         */
+        FallbackEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "fallback";
+            /** Level */
+            level: number;
+            /** Text */
+            text: string;
+            /** Place */
+            place?: string | null;
+            /**
+             * Actions
+             * @default []
+             */
+            actions?: components["schemas"]["ActionOut"][];
+            /**
+             * Sources
+             * @default []
+             */
+            sources?: components["schemas"]["AnswerSource"][];
         };
         /**
          * GeneratedItinerary

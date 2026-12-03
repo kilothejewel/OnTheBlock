@@ -67,7 +67,7 @@ async def test_recorded_questions_over_cpt_001_are_answered_from_evidence_or_dec
         for fact in case["has"]:
             assert fact in result.text, (fact, result.text)
     else:
-        assert not result.answerable and "don't know" in result.text
+        assert not result.answerable and "won't guess" in result.text and result.fallback.level == 3
         assert result.links  # a way to check: website, phone or Maps
 
 

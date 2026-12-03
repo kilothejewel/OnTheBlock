@@ -29,6 +29,7 @@ from app.schemas.brief import Brief
 from app.schemas.llm import AnswerResult, Evidence, LLMMeta, PlaceRef
 from app.services.areas import areas_for
 from app.services.costs import Cost
+from app.services.fallback import Fallback, cant_say, missing_topics, partial, system_trouble
 from app.services.llm import llm as default_llm
 from app.services.retrieval import LiveDetails, PlaceCandidate
 
@@ -56,6 +57,7 @@ class Answered:
     links: List[dict] = field(default_factory=list)  # {"label", "url"}: website, phone, Maps
     rejected: Optional[str] = None  # why the verifier refused the model's draft
     meta: Optional[LLMMeta] = None
+    fallback: Optional[Fallback] = None  # levels 2, 3 and 6 of the ladder (#170); None for a full answer
 
 
 def _fold(text: str) -> str:
@@ -171,11 +173,18 @@ async def answer(question: str, item: PlaceInPlan, evidence: Sequence[Evidence],
                  pool: str = "users") -> Answered:
     result = await llm.answer(question, item.name, evidence, brief=brief.model_dump(mode="json") if brief else None,
                               country=country, pool=pool)
+    slow = system_trouble(result.meta.fallbacks)
     problem = verify(result, evidence, other_names)
     if problem:
         log.info("answer rejected by the verifier", extra={"reason": problem, "provider": result.meta.provider})
-        return Answered(text=f"I'm not sure about that for {item.name}, so I won't guess."
-                             + (" You could check with them directly." if links else ""),
-                        answerable=False, links=list(links), rejected=problem, meta=result.meta)
+        fb = cant_say(item.name, links, reason="rejected", slow=slow)
+        return Answered(text=fb.text, answerable=False, links=list(links), rejected=problem, meta=result.meta, fallback=fb)
     cited = [e for e in evidence if e.id in result.evidence_ids]
-    return Answered(text=result.answer, answerable=result.answerable, evidence=cited, links=list(links), meta=result.meta)
+    if not result.answerable or not cited:
+        fb = cant_say(item.name, links, slow=slow)
+        return Answered(text=fb.text, answerable=False, evidence=cited, links=list(links), meta=result.meta, fallback=fb)
+    gaps = missing_topics(question, {e.topic for e in cited})
+    if gaps:
+        fb = partial(result.answer, gaps, links)
+        return Answered(text=fb.text, answerable=True, evidence=cited, links=list(links), meta=result.meta, fallback=fb)
+    return Answered(text=result.answer, answerable=True, evidence=cited, links=list(links), meta=result.meta)
