@@ -54,7 +54,7 @@ function AccountMenu({ username, onLogout }) {
   );
 }
 
-// onNavigate(path). Without a username (signed out) it offers Log in instead of the account menu.
+// onNavigate(path). Without a username (signed out) it offers Sign in instead of the account menu.
 // cityControl: { city, onCityChange, onRequestCity } for the app-wide city (#166).
 export function TopBar({ activeTab, onNavigate, savedCount, username, onLogout, onLogin, cityControl }) {
   return (
@@ -97,7 +97,7 @@ export function TopBar({ activeTab, onNavigate, savedCount, username, onLogout, 
           <AccountMenu username={username} onLogout={onLogout} />
         ) : (
           <button type="button" className="btn btn--primary" onClick={onLogin}>
-            <LogIn size={18} aria-hidden="true" /> Log in
+            <LogIn size={18} aria-hidden="true" /> Sign in
           </button>
         )}
       </div>

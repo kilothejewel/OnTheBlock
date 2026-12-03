@@ -7,26 +7,32 @@ import { GeneratingState, PlannerForm } from '../components/PlannerView';
 import TripView from '../components/TripView';
 import { SavedView, TripsView } from '../components/CollectionViews';
 import { cityBySlug, useCities } from '../lib/cities';
-import { useLibrary, usePlanning, useSession } from '../state/contexts';
+import { useAccountPrompt, useLibrary, usePlanning, useSession } from '../state/contexts';
 import { useRequireSignIn } from '../state/useRequireSignIn';
 
 export function DiscoverPage() {
   const planning = usePlanning();
   const { savedHotspots, toggleSaveHotspot } = useLibrary();
   const requireSignIn = useRequireSignIn();
+  const { noteEngagement } = useAccountPrompt();
+  // Discover's search asks Google, so it needs an account until #128 moves it to our own places list.
+  const searchNow = (query) => {
+    noteEngagement();
+    requireSignIn((q) => planning.search(q), 'Create a free account to search places.')(query);
+  };
   return (
     <DiscoverView
       city={planning.city}
       searchQuery={planning.searchQuery}
       setSearchQuery={planning.setSearchQuery}
-      onSearch={requireSignIn((e) => { if (e) e.preventDefault(); planning.search(); })}
-      onPickCategory={requireSignIn((category) => { planning.setSearchQuery(category); planning.search(category); })}
+      onSearch={(e) => { if (e) e.preventDefault(); searchNow(); }}
+      onPickCategory={(category) => { planning.setSearchQuery(category); searchNow(category); }}
       searchLoading={planning.searchLoading}
       searchError={planning.searchError}
       onRetry={() => planning.search()}
       places={planning.places}
       savedHotspots={savedHotspots}
-      onToggleSave={requireSignIn(toggleSaveHotspot)}
+      onToggleSave={requireSignIn(toggleSaveHotspot, 'Create a free account to keep places in Favorites.')}
     />
   );
 }
@@ -36,6 +42,7 @@ export function PlanPage() {
   const cities = useCities();
   const { savedHotspots } = useLibrary();
   const requireSignIn = useRequireSignIn();
+  const { noteEngagement } = useAccountPrompt();
   const navigate = useNavigate();
 
   // /plan/{city} (#89): choosing a city in the search box opens a new Plan there.
@@ -62,10 +69,10 @@ export function PlanPage() {
         mode="preview"
         savedHotspots={savedHotspots}
         busy={planning.generating || planning.savingTrip}
-        onSave={async () => {
+        onSave={requireSignIn(async () => {
           const saved = await planning.savePlan();
           if (saved) navigate(`/history/${saved.id}`);
-        }}
+        }, 'Create a free account to save this plan to History.')}
         onRegenerate={() => planning.generate()}
         onEditRequest={() => { planning.clearPreview(); window.scrollTo({ top: 0 }); }}
         onAddStop={planning.addStop}
@@ -81,7 +88,7 @@ export function PlanPage() {
       budget={planning.budget} setBudget={planning.setBudget}
       duration={planning.duration} setDuration={planning.setDuration}
       preferences={planning.preferences} setPreferences={planning.setPreferences}
-      onSubmit={requireSignIn((e) => { if (e) e.preventDefault(); planning.generate(); })}
+      onSubmit={(e) => { if (e) e.preventDefault(); noteEngagement(); planning.generate(); }}
       generating={planning.generating}
       />
     </>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { BrowserRouter, MemoryRouter } from 'react-router';
 import App from './App';
 import { resetCities } from './lib/cities';
@@ -87,9 +87,10 @@ describe('every screen has a URL', () => {
     expect(await heading(title)).toBeTruthy();
   });
 
-  it('sends / to Discover', async () => {
+  it('opens / on the planner, with no login form', async () => {
     renderAt('/', SIGNED_OUT);
-    expect(await heading("What's good on the block?")).toBeTruthy();
+    expect(await heading('Plan a day out on your budget')).toBeTruthy();
+    expect(screen.queryByLabelText('Password')).toBeNull();
   });
 
   it('shows a clean page for an unknown address', async () => {
@@ -105,37 +106,50 @@ describe('signed-out visitors', () => {
   ])('can open %s', async (path, title) => {
     const calls = renderAt(path, SIGNED_OUT);
     expect(await heading(title)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /log in/i })).toBeTruthy();
-    expect(calls).toEqual(['GET /cities']); // nothing of an account's to load for a visitor
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeTruthy();
+    expect(calls).toEqual(['GET /cities']); // nothing of an account's to load, no guest until needed
   });
 
-  it.each(['/history', '/history/7', '/favorites', '/trips/7'])('are sent from %s to /login', async (path) => {
+  it.each([
+    ['/history', 'Your plans live here'],
+    ['/history/7', 'Your plans live here'],
+    ['/favorites', 'Keep the places you love'],
+    ['/trips/7', 'Your plans live here'],
+  ])('see a free-account panel on %s, not a login wall', async (path, title) => {
     renderAt(path, SIGNED_OUT);
-    expect(await heading('Welcome back')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create a free account' })).toBeTruthy();
   });
 
-  it('come back to the account screen they asked for after logging in', async () => {
+  it('see their account screen once they sign in from that panel', async () => {
     renderAt('/trips/7', SIGNED_OUT, {
       ...LIBRARY,
       'POST /auth/login': [200, { access_token: TOKEN, token_type: 'bearer' }],
       'GET /auth/me': [200, { id: 1, username: 'sam', email: 'sam@example.com' }],
+      'GET /itineraries/7': [200, TRIP],
     });
-    await heading('Welcome back');
+    const panel = (await screen.findByRole('heading', { name: 'Your plans live here' })).closest('.empty');
+    fireEvent.click(within(panel || document.body).getAllByRole('button', { name: 'Sign in' }).at(-1));
+    const dialog = await screen.findByRole('dialog');
 
-    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'sam' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'supersecret123' } });
-    fireEvent.click(screen.getByRole('button', { name: /^log in$/i }));
+    fireEvent.change(within(dialog).getByLabelText('Email or username'), { target: { value: 'sam' } });
+    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'supersecret123' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^sign in$/i }));
 
     expect(await heading(TRIP.title)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('are asked to log in when they search from Discover', async () => {
+  it('get the sign-up sheet, not another page, when they search from Discover', async () => {
     renderAt('/discover', SIGNED_OUT);
     await heading("What's good on the block?");
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'cafes' } });
 
     fireEvent.submit(screen.getByRole('search'));
 
-    expect(await heading('Welcome back')).toBeTruthy();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Create a free account to search places.')).toBeTruthy();
+    expect(await heading("What's good on the block?")).toBeTruthy(); // still on Discover underneath
   });
 });
 

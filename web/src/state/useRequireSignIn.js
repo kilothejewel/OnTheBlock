@@ -1,17 +1,9 @@
-import { useLocation, useNavigate } from 'react-router';
-import { useSession } from './contexts';
+import { useAccountPrompt } from './contexts';
 
-// Sends a signed-out visitor to /login, remembering where they were.
+// Wraps an action that needs an account (#126): with one it runs straight
+// away; without one the sign-in sheet opens with `reason`, and the action runs
+// after the visitor signs up or signs in. Nobody is sent to another page.
 export function useRequireSignIn() {
-  const { signedIn } = useSession();
-  const navigate = useNavigate();
-  const location = useLocation();
-  // Runs `action` when signed in; otherwise goes to /login and back afterwards.
-  return (action) => (...args) => {
-    if (!signedIn) {
-      navigate('/login', { state: { from: location } });
-      return undefined;
-    }
-    return action(...args);
-  };
+  const { requireAccount } = useAccountPrompt();
+  return (action, reason) => requireAccount(action, reason);
 }
