@@ -133,6 +133,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Chat
+         * @description Start a chat in a city. No Google or LLM calls.
+         */
+        post: operations["create_chat_api_v1_chats_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{chat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Chat */
+        get: operations["get_chat_api_v1_chats__chat_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{chat_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Message */
+        post: operations["send_message_api_v1_chats__chat_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cities": {
         parameters: {
             query?: never;
@@ -423,6 +477,31 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActionIn */
+        ActionIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "looks_good" | "cheaper" | "start_later" | "swap_stop" | "something_else";
+            /** Stop */
+            stop?: number | null;
+        };
+        /** AnswerEvent */
+        AnswerEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "answer";
+            /** Text */
+            text: string;
+        };
         /** AreaOut */
         AreaOut: {
             /** Slug */
@@ -529,6 +608,25 @@ export interface components {
              */
             pace?: "relaxed" | "packed";
         };
+        /** BriefEvent */
+        BriefEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "brief";
+            /** Brief */
+            brief: {
+                [key: string]: unknown;
+            };
+            /** Missing */
+            missing?: string | null;
+        };
         /**
          * BriefPatch
          * @description A change to a Brief: only the fields it sets change. null clears a field that can be empty.
@@ -575,6 +673,91 @@ export interface components {
             };
             patch: components["schemas"]["BriefPatch"];
         };
+        /** ChatCreate */
+        ChatCreate: {
+            /** City */
+            city: string;
+        };
+        /** ChatDetail */
+        ChatDetail: {
+            /** Id */
+            id: string;
+            /** City */
+            city: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Messages
+             * @default []
+             */
+            messages?: components["schemas"]["ChatMessageOut"][];
+            /**
+             * Plan Versions
+             * @default []
+             */
+            plan_versions?: components["schemas"]["PlanVersionOut"][];
+            /** State */
+            state: string;
+            /**
+             * Brief
+             * @default {}
+             */
+            brief?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ChatEventStream
+         * @description Documents the stream in the OpenAPI schema (and so the TypeScript client): one of these per SSE event.
+         */
+        ChatEventStream: {
+            /** Event */
+            event: components["schemas"]["StatusEvent"] | components["schemas"]["BriefEvent"] | components["schemas"]["MessageEvent"] | components["schemas"]["StopEvent"] | components["schemas"]["PlanDoneEvent"] | components["schemas"]["AnswerEvent"] | components["schemas"]["ErrorEvent"];
+        };
+        /** ChatMessageOut */
+        ChatMessageOut: {
+            /** Id */
+            id: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ChipIn */
+        ChipIn: {
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "budget_amount" | "date" | "mode" | "interests";
+            /** Value */
+            value?: unknown;
+        };
+        /** ChipOut */
+        ChipOut: {
+            /** Label */
+            label: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         /** CityOut */
         CityOut: {
             /** Slug */
@@ -611,6 +794,28 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ErrorEvent */
+        ErrorEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "error";
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /**
+             * Retryable
+             * @default false
+             */
+            retryable?: boolean;
         };
         /**
          * GeneratedItinerary
@@ -791,6 +996,55 @@ export interface components {
              */
             created_at: string;
         };
+        /** LegOut */
+        LegOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walk" | "drive" | "e_hailing";
+            /** Minutes */
+            minutes: number;
+            /** Cost Min */
+            cost_min?: number | null;
+            /** Cost Max */
+            cost_max?: number | null;
+        };
+        /** MessageEvent */
+        MessageEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "message";
+            /** Text */
+            text: string;
+            /**
+             * Chips
+             * @default []
+             */
+            chips?: components["schemas"]["ChipOut"][];
+            /**
+             * Account Required
+             * @default false
+             */
+            account_required?: boolean;
+        };
+        /**
+         * MessageIn
+         * @description Exactly one of: what they typed, a chip they tapped about the Brief, or a review button.
+         */
+        MessageIn: {
+            /** Content */
+            content?: string | null;
+            chip?: components["schemas"]["ChipIn"] | null;
+            action?: components["schemas"]["ActionIn"] | null;
+        };
         /**
          * PlaceDetails
          * @description What a saved Plan or place shows for a place ID (#29). From Google when
@@ -833,6 +1087,65 @@ export interface components {
             attribution?: string | null;
             /** Attribution Url */
             attribution_url?: string | null;
+        };
+        /** PlanDoneEvent */
+        PlanDoneEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "plan.done";
+            /** Plan Version Id */
+            plan_version_id: string;
+            /** Title */
+            title: string;
+            /** Total Min */
+            total_min?: number | null;
+            /** Total Max */
+            total_max?: number | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Notes
+             * @default []
+             */
+            notes?: string[];
+        };
+        /** PlanVersionData */
+        PlanVersionData: {
+            /**
+             * Intro
+             * @default
+             */
+            intro?: string;
+            /** Stops */
+            stops: components["schemas"]["StoredStop"][];
+            /** Total Min */
+            total_min?: number | null;
+            /** Total Max */
+            total_max?: number | null;
+            /** Notes */
+            notes?: string[];
+        };
+        /** PlanVersionOut */
+        PlanVersionOut: {
+            /** Id */
+            id: string;
+            /** Brief Version */
+            brief_version: number;
+            data: components["schemas"]["PlanVersionData"];
+            /** Trace Id */
+            trace_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * SavedStop
@@ -898,6 +1211,30 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** SourceOut */
+        SourceOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Licence */
+            licence: string;
+        };
+        /** StatusEvent */
+        StatusEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "status";
+            /** Text */
+            text: string;
+        };
         /**
          * Stop
          * @description One entry in a Plan's items: a place or activity at a time on a day.
@@ -957,6 +1294,103 @@ export interface components {
              */
             cost_basis?: ("fee_table" | "google_price_range" | "google_price_level" | "category_band" | "default" | "beta_estimate" | "unknown") | null;
         };
+        /** StopEvent */
+        StopEvent: {
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "plan.stop";
+            stop: components["schemas"]["StopOut"];
+        };
+        /** StopOut */
+        StopOut: {
+            /** Index */
+            index: number;
+            /** Slot Kind */
+            slot_kind: string;
+            /** Start Time */
+            start_time: string;
+            /** End Time */
+            end_time: string;
+            /** Name */
+            name: string;
+            /** Area */
+            area?: string | null;
+            /** Maps Url */
+            maps_url?: string | null;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
+            /** Tip */
+            tip?: string | null;
+            /** Cost Min */
+            cost_min?: number | null;
+            /** Cost Max */
+            cost_max?: number | null;
+            /** Cost Basis */
+            cost_basis: string;
+            /**
+             * Badges
+             * @default []
+             */
+            badges?: string[];
+            /** Rating */
+            rating?: number | null;
+            /** User Rating Count */
+            user_rating_count?: number | null;
+            /**
+             * Sources
+             * @default []
+             */
+            sources?: components["schemas"]["SourceOut"][];
+            travel_to_next?: components["schemas"]["LegOut"] | null;
+        };
+        /**
+         * StoredStop
+         * @description One Stop of a Plan version, as stored: IDs and our own fields only.
+         */
+        StoredStop: {
+            /** Slot Id */
+            slot_id: string;
+            /** Slot Kind */
+            slot_kind: string;
+            /**
+             * Day
+             * @default 1
+             */
+            day?: number;
+            /** Start Time */
+            start_time: string;
+            /** End Time */
+            end_time?: string | null;
+            /** Catalogue Place Id */
+            catalogue_place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Cost Min */
+            cost_min?: number | null;
+            /** Cost Max */
+            cost_max?: number | null;
+            /** Cost Basis */
+            cost_basis?: string | null;
+            /** Badges */
+            badges?: string[];
+            travel_to_next?: components["schemas"]["TravelLeg"] | null;
+        };
         /** Token */
         Token: {
             /** Access Token */
@@ -976,6 +1410,29 @@ export interface components {
              * @default 0
              */
             claimed_chats?: number;
+        };
+        /**
+         * TravelLeg
+         * @description Getting from this Stop to the next (#97).
+         */
+        TravelLeg: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walk" | "e_hailing" | "car";
+            /** Minutes */
+            minutes: number;
+            /**
+             * Cost Min
+             * @default 0
+             */
+            cost_min?: number;
+            /**
+             * Cost Max
+             * @default 0
+             */
+            cost_max?: number;
         };
         /** UserCreate */
         UserCreate: {
@@ -1214,6 +1671,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Brief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_chat_api_v1_chats_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chat_api_v1_chats__chat_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_message_api_v1_chats__chat_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageIn"];
+            };
+        };
+        responses: {
+            /** @description Server-Sent Events: each event's data is one ChatEventStream.event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatEventStream"];
                 };
             };
             /** @description Validation Error */
