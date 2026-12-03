@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     LEG_WALK_KMH: float = 4.5
     LEG_WALK_MAX_KM: float = 1.2
     LEG_PICKUP_MINUTES: int = 5  # waiting for an e-hailing car
+    # Validate and repair (#99)
+    MAX_REPAIR_SWAPS: int = 10
+    TINY_BUDGET_PER_PERSON: int = 200  # at or under this, repair prefers free places, then the cheapest
     CHANGES_PER_CHAT: int = 10  # Plan changes in one chat (#168, #116)
     GUEST_PLANS_PER_DAY: int = 1  # new Plans per guest per UTC day
     GUEST_PLANS_PER_IP_DAY: int = 3  # guest Plans per IP per day
