@@ -102,6 +102,17 @@ class Settings(BaseSettings):
     #Guests (app/services/guests.py, #125): using the app without an account
     LIVE_CHECKS_PER_PLAN: int = 8  # Place Details calls per Plan, compose's picks + repair swaps (#93)
     CANDIDATES_PER_QUERY: int = 40  # catalogue rows per (Area, Interest) group (#93)
+    # Candidate scoring (#94); tuned later by the eval harness (#106).
+    SCORE_W_INTEREST: float = 1.0
+    SCORE_W_CONFIDENCE: float = 0.5
+    SCORE_W_GUIDES: float = 0.3
+    SCORE_W_LOCAL: float = 0.4
+    SCORE_W_PRICE: float = 0.6
+    SCORE_W_DISTANCE_PER_KM: float = 0.15
+    SCORE_MUST_INCLUDE_BOOST: float = 3.0
+    BAYES_PRIOR_RATING: float = 4.2  # m
+    BAYES_PRIOR_REVIEWS: int = 50  # C
+    MIN_BAYES: float = 3.9
     CHANGES_PER_CHAT: int = 10  # Plan changes in one chat (#168, #116)
     GUEST_PLANS_PER_DAY: int = 1  # new Plans per guest per UTC day
     GUEST_PLANS_PER_IP_DAY: int = 3  # guest Plans per IP per day
