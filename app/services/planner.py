@@ -64,6 +64,11 @@ class PlanResult:
 
 def demo_candidates(slots: Sequence[Slot], brief: Brief) -> Dict[int, List[PlaceCandidate]]:
     """The city's Demo places as candidates, at their Area's centre (or the city's), never live checked."""
+    pool = demo_pool(brief)
+    return {i: [p for p in pool if set(p.interests) & set(slot_interests(slot, brief))] for i, slot in enumerate(slots)}
+
+
+def demo_pool(brief: Brief) -> List[PlaceCandidate]:
     city = get_city(brief.city)
     pool = []
     for n, place in enumerate(demo_places(city), start=1):
@@ -74,7 +79,7 @@ def demo_candidates(slots: Sequence[Slot], brief: Brief) -> Dict[int, List[Place
             categories=[t.strip() for t in place["types"].split(",")], interests=list(DEMO_INTERESTS.get(place["category"], ())),
             confidence=0.5,
         ))
-    return {i: [p for p in pool if set(p.interests) & set(slot_interests(slot, brief))] for i, slot in enumerate(slots)}
+    return pool
 
 
 def maps_url(stop, city_name: str) -> str:

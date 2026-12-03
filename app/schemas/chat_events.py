@@ -129,9 +129,23 @@ class PlanChangeEvent(_Event):
     previous_version_id: str
 
 
+class AnswerSource(BaseModel):
+    label: str  # "Our places list", "Google Maps (today)", "Cost estimate", ...
+    url: Optional[str] = None
+
+
+class LinkOut(BaseModel):
+    label: str
+    url: str
+
+
 class AnswerEvent(_Event):
     type: Literal["answer"] = "answer"
     text: str
+    place: Optional[str] = None  # which Stop it's about
+    answerable: bool = True
+    sources: List[AnswerSource] = []  # what the answer rests on (#169)
+    links: List[LinkOut] = []  # the place's website, phone, Maps: for what we can't answer
 
 
 class ErrorEvent(_Event):

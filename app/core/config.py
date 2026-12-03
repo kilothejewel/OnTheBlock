@@ -121,6 +121,9 @@ class Settings(BaseSettings):
     # Validate and repair (#99)
     MAX_REPAIR_SWAPS: int = 10
     TINY_BUDGET_PER_PERSON: int = 200  # at or under this, repair prefers free places, then the cheapest
+    # Answers about places (#169): live Google checks per chat, through the quota guard as well
+    ANSWER_LIVE_CHECKS_PER_CHAT_GUEST: int = 3
+    ANSWER_LIVE_CHECKS_PER_CHAT_USER: int = 10
     CHANGES_PER_CHAT: int = 10  # Plan changes in one chat (#168, #116)
     GUEST_PLANS_PER_DAY: int = 1  # new Plans per guest per UTC day
     GUEST_PLANS_PER_IP_DAY: int = 3  # guest Plans per IP per day

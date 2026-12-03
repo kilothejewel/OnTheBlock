@@ -60,6 +60,8 @@ class ChatMessageOut(BaseModel):
     id: int
     role: Literal["user", "assistant"]
     content: str = Field(max_length=MAX_MESSAGE_CHARS)
+    kind: str = "text"  # "answer" for an answer about a place (#169)
+    meta: Optional[dict] = None  # for answers: the sources it rests on
     created_at: datetime
 
 

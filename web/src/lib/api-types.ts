@@ -521,6 +521,30 @@ export interface components {
             type: "answer";
             /** Text */
             text: string;
+            /** Place */
+            place?: string | null;
+            /**
+             * Answerable
+             * @default true
+             */
+            answerable?: boolean;
+            /**
+             * Sources
+             * @default []
+             */
+            sources?: components["schemas"]["AnswerSource"][];
+            /**
+             * Links
+             * @default []
+             */
+            links?: components["schemas"]["LinkOut"][];
+        };
+        /** AnswerSource */
+        AnswerSource: {
+            /** Label */
+            label: string;
+            /** Url */
+            url?: string | null;
         };
         /** AreaOut */
         AreaOut: {
@@ -753,6 +777,15 @@ export interface components {
             role: "user" | "assistant";
             /** Content */
             content: string;
+            /**
+             * Kind
+             * @default text
+             */
+            kind?: string;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Created At
              * Format: date-time
@@ -1029,6 +1062,13 @@ export interface components {
             cost_min?: number | null;
             /** Cost Max */
             cost_max?: number | null;
+        };
+        /** LinkOut */
+        LinkOut: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
         };
         /** MessageEvent */
         MessageEvent: {
