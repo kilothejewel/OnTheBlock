@@ -11,7 +11,7 @@ from app.core.security import get_current_user
 from app.models.user import User
 from app.models.hotspot import Hotspot
 from app.schemas.hotspot import HotspotCreate, HotspotResponse
-from app.services.places import PlacesError, places_service
+from app.services.places import PlacesError, SearchQuotaReached, places_service
 
 log = logging.getLogger(__name__)
 
@@ -30,9 +30,14 @@ async def recommend_hotspots(
     Search places in one of the supported cities with Google Places.
 
     Rate limited to 20 requests/minute per client (each call hits Google Places).
+    Accounts only (a guest gets 401 account_required) until #128 moves Discover
+    to our catalogue; every search counts against the free Enterprise quota (#127).
     """
     try:
         return await places_service.search_places(query, get_city(city))
+    except SearchQuotaReached:
+        log.info("discover search refused by the quota guard", extra={"city": city})
+        raise ServiceUnavailable("search_busy", "Search is busy today. Try the planner instead.")
     except PlacesError as e:
         log.warning("places search failed", extra={"city": city, "error": str(e)})
         raise ServiceUnavailable("places_unavailable", "Couldn't reach Google Places right now. Please try again.")

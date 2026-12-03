@@ -57,6 +57,18 @@ class PlacesError(Exception):
     """A Google Places request failed."""
 
 
+class SearchQuotaReached(PlacesError):
+    """
+    The quota guard refused a Text Search with rating and price fields (#127).
+    Those fields bill at the Text Search Enterprise SKU (1,000 free a month),
+    so Google wasn't called.
+    """
+
+
+# Every Text Search that asks for more than place IDs counts here (#127).
+TEXT_SEARCH_ENTERPRISE = "google.text_search_enterprise"
+
+
 def parse_place(item: Dict[str, Any]) -> Dict[str, Any]:
     """Map a Places API (New) place to the app's place shape."""
     location = item.get("location") or {}
@@ -116,10 +128,16 @@ class GooglePlacesService:
     async def search_places(self, query: str, city: City) -> List[Dict[str, Any]]:
         """
         Search places in a city with Places API (New) Text Search, biased to the
-        city's area. Raises PlacesError if Google can't be reached or refuses.
+        city's area. Raises PlacesError if Google can't be reached or refuses,
+        and SearchQuotaReached (without calling Google) when the quota guard
+        says the free Enterprise searches are used up (#127).
         """
+        from app.services.quota import quota
+
         if not self.live:
             return demo_search(city, query)
+        if not quota.take(TEXT_SEARCH_ENTERPRISE):
+            raise SearchQuotaReached(f"{TEXT_SEARCH_ENTERPRISE} at its limit")
 
         (south, west), (north, east) = city.bounds
         body = {

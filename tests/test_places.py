@@ -278,3 +278,59 @@ def test_photo_comes_from_search_and_is_cached(client, auth_headers, live_google
     client.get("/api/v1/places/ChIJabc123def456/photo", headers=auth_headers)
     media_calls = [c for c in live_google if c[1].endswith("/media")]
     assert len(media_calls) == 1  # second request served from the cache
+
+
+# Discover's search bills at the Text Search Enterprise SKU (#127).
+
+def test_discover_search_counts_against_the_enterprise_quota(client, auth_headers, live_google, monkeypatch):
+    from app.services.quota import quota
+    taken = []
+    monkeypatch.setattr(quota, "take", lambda resource, n=1, pool="users": taken.append((resource, pool)) or True)
+
+    resp = client.get("/api/v1/hotspots/recommend?query=cafes&city=cape-town", headers=auth_headers)
+
+    assert resp.status_code == 200
+    assert taken == [("google.text_search_enterprise", "users")]
+    assert [path for _, path, _ in live_google] == ["places:searchText"]
+
+
+def test_discover_search_at_its_limit_makes_no_google_call(client, auth_headers, live_google, monkeypatch):
+    from app.services.quota import quota
+    monkeypatch.setattr(quota, "take", lambda resource, n=1, pool="users": resource != "google.text_search_enterprise")
+
+    resp = client.get("/api/v1/hotspots/recommend?query=cafes&city=cape-town", headers=auth_headers)
+
+    assert resp.status_code == 503
+    assert resp.json()["code"] == "search_busy"
+    assert resp.json()["message"] == "Search is busy today. Try the planner instead."
+    assert live_google == []  # Google never called
+
+
+def test_discover_search_stops_at_the_real_guard_limit(client, auth_headers, live_google, monkeypatch):
+    from app.services.quota import quota
+    monkeypatch.setattr(quota, "limits", {"google.text_search_enterprise": {"day": 2, "month": 900}})
+
+    codes = [client.get("/api/v1/hotspots/recommend?query=cafes&city=cape-town", headers=auth_headers).status_code
+             for _ in range(3)]
+
+    assert codes == [200, 200, 503]
+    assert len(live_google) == 2
+
+
+def test_the_planners_slot_search_goes_through_the_same_guard(live_google, monkeypatch):
+    from app.services.places import SearchQuotaReached
+    from app.services.quota import quota
+    monkeypatch.setattr(quota, "take", lambda resource, n=1, pool="users": False)
+
+    with pytest.raises(SearchQuotaReached):
+        asyncio.run(places_service.search_places_for_slot(get_city("cape-town"), "breakfast", "$$"))
+    assert live_google == []
+
+
+def test_demo_search_without_a_key_uses_no_quota(client, auth_headers, monkeypatch):
+    from app.services.quota import quota
+    monkeypatch.setattr(quota, "take", lambda *a, **k: pytest.fail("demo data must not count against Google quota"))
+
+    resp = client.get("/api/v1/hotspots/recommend?query=cafes&city=cape-town", headers=auth_headers)
+
+    assert resp.status_code == 200

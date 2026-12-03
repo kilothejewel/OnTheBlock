@@ -57,6 +57,7 @@ class TestSessions:
     @pytest.mark.parametrize("method, path", [
         ("GET", "/api/v1/itineraries/"), ("POST", "/api/v1/itineraries/"), ("GET", "/api/v1/hotspots/"),
         ("POST", "/api/v1/hotspots/"), ("DELETE", "/api/v1/itineraries/1"),
+        ("GET", "/api/v1/hotspots/recommend?query=cafes&city=cape-town"),  # Discover search (#127, until #128)
     ])
     def test_a_guest_token_on_trips_or_saved_places_gets_account_required(self, client, method, path):
         _, headers = new_guest(client)
