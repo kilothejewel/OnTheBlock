@@ -387,7 +387,7 @@
           "hotspots"
         ],
         "summary": "Recommend Hotspots",
-        "description": "Search places in one of the supported cities with Google Places.\n\nRate limited to 20 requests/minute per client (each call hits Google Places).",
+        "description": "Search places in one of the supported cities with Google Places.\n\nRate limited to 20 requests/minute per client (each call hits Google Places).\nAccounts only (a guest gets 401 account_required) until #128 moves Discover\nto our catalogue; every search counts against the free Enterprise quota (#127).",
         "operationId": "recommend_hotspots_api_v1_hotspots_recommend_get",
         "security": [
           {

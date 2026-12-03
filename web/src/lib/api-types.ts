@@ -209,6 +209,8 @@ export interface paths {
          * @description Search places in one of the supported cities with Google Places.
          *
          *     Rate limited to 20 requests/minute per client (each call hits Google Places).
+         *     Accounts only (a guest gets 401 account_required) until #128 moves Discover
+         *     to our catalogue; every search counts against the free Enterprise quota (#127).
          */
         get: operations["recommend_hotspots_api_v1_hotspots_recommend_get"];
         put?: never;
