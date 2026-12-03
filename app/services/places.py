@@ -110,8 +110,9 @@ class GooglePlacesService:
         field_mask: Optional[str] = None,
         json: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
+        api_key: Optional[str] = None,
     ) -> Dict[str, Any]:
-        headers = {"X-Goog-Api-Key": self.api_key}
+        headers = {"X-Goog-Api-Key": api_key or self.api_key}
         if field_mask:
             headers["X-Goog-FieldMask"] = field_mask
         count_call("google")
