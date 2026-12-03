@@ -6,6 +6,7 @@ The chat's intake step (#91) turns each message into a `BriefPatch`, and
 people, since they can end up in the chat.
 """
 
+import datetime as dt
 from datetime import date, datetime, time, timezone
 from typing import Dict, List, Literal, Optional, Tuple
 from zoneinfo import ZoneInfo
@@ -148,7 +149,8 @@ class BriefPatch(_BriefFields):
 
     city: Optional[PlannableCity] = None
     area: Optional[str] = None
-    date: Optional[date] = None
+    # dt.date, not date: in this class the field named `date` (default None) hides the type.
+    date: Optional[dt.date] = None
     start_time: Optional[time] = None
     end_time: Optional[time] = None
     mode: Optional[Mode] = None

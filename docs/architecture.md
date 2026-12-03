@@ -41,7 +41,7 @@ The chat planner is a fixed pipeline ([ADR 0006](adr/0006-planner-pipeline.md)),
 
 ```
 chat message
-  → intake (LLM, strict JSON; rules fallback)   → BriefPatch + next action
+  → understand (rules first; LLM, strict JSON)  → intent + BriefPatch / change / question (#91)
   → Brief (typed: city, Date, Mode, Area, Interests, budget in rands)
   → skeleton (code)                             → Slots with times, from Mode, Interests and sunset
   → retrieve + score (code)                     → candidates per Slot from the city's open-data catalogue
@@ -50,7 +50,7 @@ chat message
   → stream (Server-Sent Events)                 → the Plan, as it's built
 ```
 
-The LLM runs only in intake and compose, behind one `LLMClient` (Gemini free tier, then Groq free tier, then a rules client). It never sets costs or times, and it can't invent a place: compose picks from keys we offered. Every Google and LLM call asks the free-quota guard first.
+The LLM runs only in understand (typed text the rules aren't sure of; chip taps never reach it), compose and answers about places, behind one `LLMClient` (Gemini free tier, then Groq free tier, then a rules client). It never sets costs or times, and it can't invent a place: compose picks from keys we offered. Every Google and LLM call asks the free-quota guard first.
 
 **Today** the live site still runs the v1 form planner (`app/services/itinerary.py`), which the pipeline replaces (#118):
 

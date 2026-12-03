@@ -17,8 +17,12 @@ from app.services.llm import (
 
 HISTORY = [Turn(role="user", text="I love nature and want to go clubbing tonight, about R1,000")]
 INTAKE_OUT = {
-    "interests": ["nature", "clubbing"], "budget_zar": 1000, "date": None, "mode": "night_out",
-    "area": None, "group_size": None, "next_action": "plan", "question": None,
+    "intent": "brief_info",
+    "patch": {
+        "interests": ["nature", "clubbing"], "budget_amount": 1000, "budget_basis": None, "party_size": None,
+        "date": None, "mode": "full_day", "start_time": None, "area": None, "must_include": [],
+    },
+    "change": None, "place_ref": None, "question": None,
 }
 SKELETON = [SkeletonSlot(slot_id="s1", kind="activity", start="16:00", interest="nature"),
             SkeletonSlot(slot_id="s2", kind="nightlife", start="22:00", interest="clubbing")]
@@ -92,8 +96,8 @@ class TestProviders:
         route["generativelanguage.googleapis.com"].append(gemini_reply(INTAKE_OUT))
         result = await intake(providers)
 
-        assert result.patch.interests == ["nature", "clubbing"] and result.patch.budget_zar == 1000
-        assert (result.next_action, result.meta.provider, result.meta.model) == ("plan", "gemini", settings.GEMINI_INTAKE_MODEL)
+        assert result.patch.interests == ["nature", "clubbing"] and result.patch.budget_amount == 1000
+        assert (result.intent, result.meta.provider, result.meta.model) == ("brief_info", "gemini", settings.GEMINI_INTAKE_MODEL)
         assert (result.meta.input_tokens, result.meta.output_tokens, result.meta.fallbacks) == (120, 40, [])
 
         [request] = outbound_http.requests
@@ -156,7 +160,7 @@ class TestFallbacks:
         assert result.meta.fallbacks == ["gemini:refused", "groq:refused"]
 
     async def test_invalid_output_gets_one_repair_try(self, providers, route, outbound_http):
-        bad = {**INTAKE_OUT, "next_action": "ask", "question": None}
+        bad = {**INTAKE_OUT, "intent": "ask_place", "question": None}
         route["generativelanguage.googleapis.com"] += [gemini_reply("not json at all"), gemini_reply(INTAKE_OUT)]
         result = await intake(providers)
         assert result.meta.provider == "gemini" and result.meta.input_tokens == 240
@@ -180,8 +184,8 @@ class TestFallbacks:
         route["api.groq.com"].append(httpx.ConnectError("down"))
         result = await intake(providers)
         assert result.meta.provider == "rules"
-        assert result.patch.interests == ["nature", "clubbing"] and result.patch.budget_zar == 1000
-        assert result.patch.mode == "night_out" and result.next_action == "plan"
+        assert result.patch.interests == ["nature", "clubbing"] and result.patch.budget_amount == 1000
+        assert result.patch.mode == "night" and result.intent == "brief_info"  # "tonight" makes it a night out
 
     async def test_quota_refused_skips_the_model_without_calling_it(self, providers, route, outbound_http):
         route["api.groq.com"].append(groq_reply(INTAKE_OUT))
@@ -279,9 +283,9 @@ class TestRules:
     def test_sa_money_formats(self, text, amount):
         assert parse_budget_zar(text) == amount
 
-    async def test_intake_asks_when_it_knows_nothing(self):
+    async def test_intake_reads_a_greeting_as_small_talk(self):
         result = await RulesLLMClient().extract_brief([Turn(role="user", text="hello")], {})
-        assert result.next_action == "ask" and result.question
+        assert result.intent == "small_talk" and result.patch.interests == []
 
     async def test_compose_writes_template_copy_from_the_top_candidate(self):
         result = await RulesLLMClient().compose_plan(SKELETON, CANDIDATES, {"city": "cape-town"})

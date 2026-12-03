@@ -1,9 +1,9 @@
 """
 What the LLM steps take and return (app/services/llm.py, ADR 0006).
 
-Intake turns a chat into a patch of what the user wants plus the next
-action; compose picks one candidate per Slot and writes the copy. The intake
-fields are the ones the Brief (#87) is built from; #91 maps them onto it.
+Intake (the Understand step, #91) turns the latest chat message into an
+intent plus what it says about the Brief, a change or a question; compose
+picks one candidate per Slot and writes the copy.
 """
 
 from typing import Dict, List, Literal, Optional
@@ -16,16 +16,40 @@ class Turn(BaseModel):
     text: str = Field(max_length=4000)
 
 
+Intent = Literal["brief_info", "confirm", "change_plan", "ask_place", "ask_city", "small_talk", "off_topic", "unsafe"]
+ChangeKind = Literal["cheaper", "pricier", "earlier", "later", "swap", "remove", "add", "other"]
+
+
 class IntakePatch(BaseModel):
-    """What this turn says about the Plan; None means "not mentioned"."""
+    """What this message says about the Plan, in the Brief's terms (#87); None means "not mentioned"."""
 
     model_config = ConfigDict(extra="forbid")
     interests: List[str] = Field(default_factory=list)  # keys from app/data/interests.yaml
-    budget_zar: Optional[int] = Field(None, ge=0, le=1_000_000)
+    budget_amount: Optional[int] = Field(None, ge=0, le=1_000_000)  # in the city's currency
+    budget_basis: Optional[Literal["per_person", "total"]] = None
+    party_size: Optional[int] = Field(None, ge=1, le=50)
     date: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    mode: Optional[Literal["day_out", "night_out"]] = None
+    mode: Optional[Literal["day", "night", "full_day"]] = None
+    start_time: Optional[str] = Field(None, pattern=r"^\d{2}:\d{2}$")
     area: Optional[str] = Field(None, max_length=100)
-    group_size: Optional[int] = Field(None, ge=1, le=50)
+    must_include: List[str] = Field(default_factory=list)  # tastes outside the Interests, as the user put them
+
+
+class ChangeRequest(BaseModel):
+    """A change to a Plan already shown (#102): which Stops (1-based, empty = let code decide) and what kind."""
+
+    model_config = ConfigDict(extra="forbid")
+    stops: List[int] = Field(default_factory=list)
+    kind: ChangeKind
+    detail: Optional[str] = Field(None, max_length=200)
+
+
+class PlaceRef(BaseModel):
+    """Which place a question is about, as the user referred to it; code resolves it (#169)."""
+
+    model_config = ConfigDict(extra="forbid")
+    stop: Optional[int] = None  # 1-based Stop number; -1 for "the last one"
+    name: Optional[str] = Field(None, max_length=100)
 
 
 class LLMMeta(BaseModel):
@@ -40,9 +64,13 @@ class LLMMeta(BaseModel):
 
 
 class IntakeResult(BaseModel):
-    patch: IntakePatch
-    next_action: Literal["ask", "plan", "off_topic"]
-    question: Optional[str] = None  # what to ask next, when next_action is "ask"
+    """The Understand step (#91): what the user means by their latest message. Structured only, no free text to show."""
+
+    intent: Intent
+    patch: IntakePatch = Field(default_factory=IntakePatch)
+    change: Optional[ChangeRequest] = None
+    place_ref: Optional[PlaceRef] = None
+    question: Optional[str] = Field(None, max_length=300)  # the user's question, for ask_place / ask_city
     meta: LLMMeta
 
 
