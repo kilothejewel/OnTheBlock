@@ -198,7 +198,7 @@ describe('cities', () => {
   it('come from GET /cities, South Africa first', async () => {
     renderAt('/plan', SIGNED_OUT);
     await heading('Plan a day out on your budget');
-    const box = screen.getByRole('combobox', { name: 'Where?' });
+    const box = screen.getByRole('combobox', { name: 'City' });
     await vi.waitFor(() => expect(box.value).toBe('Cape Town'));
     fireEvent.focus(box);
     const options = screen.getAllByRole('option');
@@ -208,7 +208,7 @@ describe('cities', () => {
   it('fall back to the first listed city when the remembered one is no longer listed', async () => {
     localStorage.setItem('otb_city', 'miami');
     renderAt('/plan', SIGNED_OUT);
-    const box = screen.getByRole('combobox', { name: 'Where?' });
+    const box = screen.getByRole('combobox', { name: 'City' });
     await vi.waitFor(() => expect(box.value).toBe('Cape Town'));
   });
 });

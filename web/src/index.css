@@ -307,6 +307,10 @@ a.sr-only:focus {
 
 /* City search box (#89): a combobox; the list floats over what's below */
 .city-search { position: relative; width: 100%; max-width: 420px; }
+/* The app-wide city in the top bar (#166): compact, and it can shrink. */
+.topbar__city { flex: 0 1 240px; min-width: 0; margin-right: auto; }
+.topbar__city .city-search__input { min-height: 40px; font-size: 15px; }
+.topbar__city .city-search__list { min-width: 280px; }
 .city-search__field { position: relative; }
 .city-search__icon, .city-search__chevron {
   position: absolute; top: 50%; transform: translateY(-50%);

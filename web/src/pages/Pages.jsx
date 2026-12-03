@@ -10,26 +10,13 @@ import { cityBySlug, useCities } from '../lib/cities';
 import { useLibrary, usePlanning, useSession } from '../state/contexts';
 import { useRequireSignIn } from '../state/useRequireSignIn';
 
-// "Request this city" from the city search box (#89). Resolves true once sent.
-function useRequestCity() {
-  const { api } = useSession();
-  const requireSignIn = useRequireSignIn();
-  return requireSignIn(async (text) => {
-    await api('/city-requests', { method: 'POST', body: { text } });
-    return true;
-  });
-}
-
 export function DiscoverPage() {
   const planning = usePlanning();
   const { savedHotspots, toggleSaveHotspot } = useLibrary();
   const requireSignIn = useRequireSignIn();
-  const requestCity = useRequestCity();
   return (
     <DiscoverView
       city={planning.city}
-      onCityChange={planning.changeCity}
-      onRequestCity={requestCity}
       searchQuery={planning.searchQuery}
       setSearchQuery={planning.setSearchQuery}
       onSearch={requireSignIn((e) => { if (e) e.preventDefault(); planning.search(); })}
@@ -49,7 +36,6 @@ export function PlanPage() {
   const cities = useCities();
   const { savedHotspots } = useLibrary();
   const requireSignIn = useRequireSignIn();
-  const requestCity = useRequestCity();
   const navigate = useNavigate();
 
   // /plan/{city} (#89): choosing a city in the search box opens a new Plan there.
@@ -92,7 +78,6 @@ export function PlanPage() {
         <RetryPanel message={planning.planError.message} onRetry={() => planning.generate()} busy={planning.generating} />
       )}
       <PlannerForm
-      city={planning.city} onCityChange={(slug) => navigate(`/plan/${slug}`)} onRequestCity={requestCity}
       budget={planning.budget} setBudget={planning.setBudget}
       duration={planning.duration} setDuration={planning.setDuration}
       preferences={planning.preferences} setPreferences={planning.setPreferences}

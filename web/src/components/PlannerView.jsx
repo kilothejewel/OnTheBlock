@@ -1,7 +1,6 @@
 import { Sparkles, LoaderCircle } from 'lucide-react';
 import { BUDGET_LABELS } from '../lib/places';
 import { LogoMark } from './Logo';
-import CityPicker from './CityPicker';
 
 const VIBES = ['art', 'coffee', 'food', 'nightlife', 'beach', 'museums', 'shopping', 'live music'];
 
@@ -9,7 +8,7 @@ function splitPrefs(value) {
   return value.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-export function PlannerForm({ city, onCityChange, onRequestCity, budget, setBudget, duration, setDuration, preferences, setPreferences, onSubmit, generating }) {
+export function PlannerForm({ budget, setBudget, duration, setDuration, preferences, setPreferences, onSubmit, generating }) {
   const prefs = splitPrefs(preferences);
   const hasVibe = (v) => prefs.some((p) => p.toLowerCase() === v);
   const toggleVibe = (v) => {
@@ -22,15 +21,10 @@ export function PlannerForm({ city, onCityChange, onRequestCity, budget, setBudg
       <section className="page-header">
         <span className="eyebrow">Day planner</span>
         <h1 className="page-title">Plan a day out on your budget</h1>
-        <p className="page-lede">Pick a city and what you want to spend. We'll plan your day from morning to evening using real, highly rated places.</p>
+        <p className="page-lede">Pick what you want to spend and what you're into. We'll plan your day from morning to evening using real, highly rated places.</p>
       </section>
 
       <form className="card card--pad planner__form" onSubmit={onSubmit}>
-        <div className="field">
-          <span className="field__label" id="plan-city-label">Where?</span>
-          <CityPicker value={city} onChange={onCityChange} onRequestCity={onRequestCity} labelledBy="plan-city-label" />
-        </div>
-
         <div className="planner__row">
           <div className="field">
             <span className="field__label" id="plan-budget-label">Budget</span>
