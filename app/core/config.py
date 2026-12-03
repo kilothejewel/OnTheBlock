@@ -38,8 +38,6 @@ class Settings(BaseSettings):
     POSTGRES_DB: Optional[str] = None
 
     #OpenAI Settings (optional: without a key, itineraries use demo data)
-    OPENAI_API_KEY: Optional[str] = None
-    OPENAI_MODEL: str = "gpt-4o-mini"
 
     #Google Places Settings (optional: without a key, places use demo data)
     GOOGLE_PLACES_API_KEY: Optional[str] = None

@@ -19,19 +19,10 @@ class AllowAll:
         return True
 
 
-class BrokenOpenAI:
-    class chat:
-        class completions:
-            @staticmethod
-            async def create(**kwargs):
-                raise RuntimeError("OpenAI is down")
-
-
 @pytest.fixture
 def live_keys(monkeypatch):
-    """Keys set: Google live, OpenAI configured."""
+    """Keys set: Google live."""
     monkeypatch.setattr(itinerary_module.places_service, "api_key", "test-key")
-    monkeypatch.setattr(itinerary_module.itinerary_service, "client", BrokenOpenAI())
 
 
 def test_with_keys_set_an_unreachable_google_is_a_503_never_demo_data(client, auth_headers, live_keys, outbound_http):
@@ -80,13 +71,12 @@ def test_every_llm_provider_failing_still_returns_a_real_plan_from_the_rules_cli
     assert {r.url.host for r in outbound_http.requests} == {"generativelanguage.googleapis.com", "api.groq.com"}
 
 
-def test_with_a_google_key_but_no_openai_key_the_free_chain_plans(client, auth_headers, monkeypatch):
+def test_with_a_google_key_and_no_llm_keys_the_rules_client_plans(client, auth_headers, monkeypatch):
     async def real_places(city, category, budget, max_results=5):
         return [{**PLACE, "google_place_id": f"ChIJ{category}000002"}]
 
     monkeypatch.setattr(itinerary_module.places_service, "api_key", "test-key")
     monkeypatch.setattr(itinerary_module.places_service, "search_places_for_slot", real_places)
-    monkeypatch.setattr(itinerary_module.itinerary_service, "client", None)
     monkeypatch.setattr(itinerary_module, "llm", LLMChain([RulesLLMClient()], quota=AllowAll()))
 
     plan = client.post("/api/v1/itineraries/generate", json=PLAN, headers=auth_headers).json()

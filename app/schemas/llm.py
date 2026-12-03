@@ -81,26 +81,39 @@ class SkeletonSlot(BaseModel):
     interest: Optional[str] = None
 
 
+class Snippet(BaseModel):
+    """A line of guide text the model may draw on; its key goes in source_refs so the Stop can credit the source."""
+
+    key: str = Field(pattern=r"^g\d+$")
+    text: str = Field(max_length=500)  # up to 60 words
+
+
 class Candidate(BaseModel):
     key: str = Field(pattern=r"^s\d+c\d+$")  # what compose picks; mapped to a place ID in code
     name: str
     category: Optional[str] = None
     area: Optional[str] = None
-    snippet: Optional[str] = None  # a line of guide text, with its source shown separately
-    score: float = 0
+    snippets: List[Snippet] = Field(default_factory=list, max_length=2)  # from the guide library (#123)
+    note: Optional[str] = Field(None, max_length=200)  # the trending note (#124)
+    score: float = 0  # never sent to a provider; the rules client picks by it
 
 
 class ComposedStop(BaseModel):
     slot_id: str
     candidate_key: str
-    title: str = Field(max_length=120)
-    description: str = Field(max_length=600)
+    title: str = Field(max_length=60)
+    why: str = Field(max_length=300)  # one sentence tied to the Brief
+    tip: Optional[str] = Field(None, max_length=120)
+    source_refs: List[str] = Field(default_factory=list)  # snippet keys the copy drew on
 
 
 class ComposeResult(BaseModel):
-    intro: str = Field(max_length=600)
+    title: str = Field(max_length=80)
     stops: List[ComposedStop]
     meta: LLMMeta
+    # Slots the model still got wrong after its repair try: compose (#98) writes
+    # their copy from the rules template instead of throwing the whole Plan away.
+    missing: List[str] = Field(default_factory=list)
 
     def by_slot(self) -> Dict[str, ComposedStop]:
         return {stop.slot_id: stop for stop in self.stops}

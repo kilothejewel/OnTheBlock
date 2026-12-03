@@ -1,6 +1,6 @@
 # Architecture
 
-On the Block is an API-first web app: a React site talks to a FastAPI backend, which owns all data and every call to Google and OpenAI. A future mobile app would use the same API.
+On the Block is an API-first web app: a React site talks to a FastAPI backend, which owns all data and every call to Google and the LLMs. A future mobile app would use the same API.
 
 ```text
  Browser
@@ -10,7 +10,7 @@ On the Block is an API-first web app: a React site talks to a FastAPI backend, w
    │  HTTPS + JWT bearer token
    ▼
  app/  (FastAPI, Render) ──► Google Places API (New)   Places, photos, opening hours
-   │                    └──► OpenAI                    writes Plans from candidate Places
+   │                    └──► Gemini → Groq → rules     picks from candidate Places and writes the copy
    ▼
  Postgres (Neon in production; SQLite locally and in tests)
 ```

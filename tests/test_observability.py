@@ -96,24 +96,25 @@ class TestCallCounts:
         search, health = request_logs(caplog)[-2:]
         assert (search.google_calls, health.google_calls) == (1, 0)
 
-    def test_plan_generation_logs_its_google_and_llm_calls_by_provider(self, client, auth_headers, monkeypatch, caplog):
+    def test_plan_generation_logs_its_google_and_llm_calls_by_provider(self, client, auth_headers, monkeypatch, caplog, outbound_http):
         from app.services import itinerary as itinerary_module
 
         async def fake_slot(city, category, budget, max_results=5):
             observability.count_call("google")
             return [{"google_place_id": f"ChIJ{category}0001", "name": f"A {category} place", "rating": 4.5}]
 
-        class FakeOpenAI:
-            class chat:
-                class completions:
-                    @staticmethod
-                    async def create(**kwargs):
-                        message = type("M", (), {"content": json.dumps({"title": "t", "items": []})})
-                        return type("R", (), {"choices": [type("C", (), {"message": message})]})
+        from app.services.llm import GroqLLMClient, LLMChain
 
+        class AllowAll:
+            def take(self, *args, **kwargs):
+                return True
+
+        composed = {"title": "t", "stops": {f"s{n}": {"choice": f"s{n}c1", "title": "A place", "why": "Good.", "tip": None} for n in (1, 2, 3)}}
+        outbound_http.respond_with(lambda request: httpx.Response(200, json={
+            "choices": [{"message": {"content": json.dumps(composed)}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}))
         monkeypatch.setattr(itinerary_module.places_service, "search_places_for_slot", fake_slot)
         monkeypatch.setattr(itinerary_module.places_service, "api_key", "test-key")
-        monkeypatch.setattr(itinerary_module.itinerary_service, "client", FakeOpenAI())
+        monkeypatch.setattr(itinerary_module, "llm", LLMChain([GroqLLMClient(api_key="qk")], quota=AllowAll()))
         caplog.set_level(logging.INFO)
 
         resp = client.post("/api/v1/itineraries/generate", json={"city": "cape-town", "budget": "$$", "duration_days": 1}, headers=auth_headers)
@@ -121,7 +122,7 @@ class TestCallCounts:
         assert resp.status_code == 200, resp.text
         [plan] = [r for r in caplog.records if r.getMessage() == "plan generated"]
         assert plan.google_calls == 3  # breakfast, lunch, dinner
-        assert plan.llm_calls == {"openai": 1}
+        assert plan.llm_calls == {"groq": 1}
         assert plan.request_id == resp.headers[REQUEST_ID_HEADER]
 
     def test_a_demo_plan_makes_no_calls(self, client, auth_headers, caplog):

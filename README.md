@@ -47,7 +47,7 @@ Open http://localhost:5273. Full setup, including real data and tests, is in [CO
 | Hosting | Render (API), Netlify (web), Neon (data), all on free plans |
 | Mobile (later) | Expo React Native on the same API |
 
-The original form planner still uses OpenAI until it's retired (#118).
+The original form planner now uses the same free LLM chain until it's retired (#118).
 
 ## Where it's going
 
