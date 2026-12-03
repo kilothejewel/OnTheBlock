@@ -117,8 +117,8 @@ def evidence_for(item: PlaceInPlan, brief: Brief, live: Optional[LiveDetails] = 
         amount = "free" if item.cost.max == 0 else (
             f"{symbol}{item.cost.min:,}" if item.cost.min == item.cost.max else f"{symbol}{item.cost.min:,}–{symbol}{item.cost.max:,}")
         add("cost", "Cost estimate", f"Expect about {amount} per person at {item.name} (our estimate, not the venue's price list).")
-    if item.start_time:
-        add("hours", "Your plan", f"Your plan has you at {item.name} from {item.start_time}.")
+    if item.start_time:  # when they'll be there, not when it's open: so not hours evidence
+        add("about", "Your plan", f"Your plan has you at {item.name} from {item.start_time}.")
     if live is not None and live.confirmed:
         hours = _hours_text(live)
         if hours:

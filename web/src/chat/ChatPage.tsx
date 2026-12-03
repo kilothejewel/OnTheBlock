@@ -3,14 +3,64 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import {
-  Car, CarTaxiFront, ChevronDown, ChevronUp, ExternalLink, Footprints, MapPin, RotateCcw, Send, Sparkles,
+  Car, CarTaxiFront, ChevronDown, ChevronUp, ExternalLink, Footprints, Globe, MapPin, MessageCircleQuestion, Phone, RotateCcw,
+  Send, Sparkles, TriangleAlert,
 } from 'lucide-react';
 import GoogleAttribution from '../components/GoogleAttribution';
 import { cityBySlug, useCities } from '../lib/cities';
 import { useAccountPrompt, usePlanning, useSession } from '../state/contexts';
 import { money, overBudget, range, total, totalLine } from './money';
 import type { Chip, Leg, Stop } from './types';
-import { chipMessage, useChat } from './useChat';
+import { type Action, type Line, type Source, chipMessage, useChat } from './useChat';
+
+export const ASK_HINT = 'Ask me anything about these places';
+
+function sourceLabel(source: Source): string {
+  if (source.label.startsWith('Google')) return source.at ? `Google, checked ${source.at}` : 'Google';
+  return source.label;
+}
+
+const ACTION_ICONS = { website: Globe, call: Phone, maps: MapPin, ask_else: MessageCircleQuestion, retry: RotateCcw, plan: Sparkles };
+
+function ActionButton({ action, onAsk, onRetry, disabled }: { action: Action; onAsk: () => void; onRetry: () => void; disabled: boolean }) {
+  const Icon = ACTION_ICONS[action.kind] ?? Globe;
+  const content = <><Icon size={14} aria-hidden="true" /> {action.label}</>;
+  if (action.url) {
+    const external = !action.url.startsWith('tel:');
+    return (
+      <a className="btn btn--outline btn--sm" href={action.url} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
+        aria-label={external ? `${action.label} (opens in a new tab)` : action.label}>{content}</a>
+    );
+  }
+  return (
+    <button type="button" className="btn btn--outline btn--sm" disabled={disabled && action.kind === 'retry'}
+      onClick={action.kind === 'retry' ? onRetry : onAsk}>{content}</button>
+  );
+}
+
+function Bubble({ line, onAsk, onRetry, busy }: { line: Line; onAsk: () => void; onRetry: () => void; busy: boolean }) {
+  const classes = ['bubble', `bubble--${line.role}`, line.kind ? `bubble--${line.kind}` : '', line.level === 5 ? 'bubble--urgent' : ''];
+  return (
+    <div className={classes.filter(Boolean).join(' ')}>
+      {line.level === 5 && <TriangleAlert size={16} aria-hidden="true" className="bubble__icon" />}
+      <p className="bubble__text">{line.text}</p>
+      {line.sources && line.sources.length > 0 && (
+        <ul className="source-chips" aria-label="Sources">
+          {line.sources.map((s) => (
+            <li key={`${s.label}-${s.url ?? ''}`} className="source-chip">
+              {s.url ? <a href={s.url} target="_blank" rel="noreferrer">{sourceLabel(s)}</a> : sourceLabel(s)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {line.actions && line.actions.length > 0 && (
+        <div className="bubble__actions" role="group" aria-label="What you can do">
+          {line.actions.map((a) => <ActionButton key={`${a.kind}-${a.label}`} action={a} onAsk={onAsk} onRetry={onRetry} disabled={busy} />)}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export const MAX_INPUT = 500;
 
@@ -175,6 +225,7 @@ export default function ChatPage() {
   const [text, setText] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
 
   const getToken = useCallback(() => ensureGuest() as Promise<string>, [ensureGuest]);
   const onAccountRequired = useCallback(() => {
@@ -214,7 +265,7 @@ export default function ChatPage() {
   };
   const confirm = () => void chat.send({ action: { action: 'looks_good' } }, 'Looks good');
 
-  const confirmed = chat.lines.some((l) => l.role === 'user' && l.text === 'Looks good') && chat.chips.length === 0;
+  const confirmed = chat.lines.some((l) => l.role === 'user' && l.text.toLowerCase() === 'looks good') && chat.chips.length === 0;
 
   return (
     <div className="chat-page">
@@ -244,8 +295,9 @@ export default function ChatPage() {
             </div>
           )}
           {chat.lines.map((line) => (
-            <div key={line.id} className={`bubble bubble--${line.role} ${line.kind ? `bubble--${line.kind}` : ''}`}>{line.text}</div>
+            <Bubble key={line.id} line={line} busy={chat.busy} onRetry={chat.retry} onAsk={() => input.current?.focus()} />
           ))}
+          {confirmed && !chat.busy && <p className="chat-hint">{ASK_HINT}: hours, prices, the area, how to get in touch.</p>}
           {chat.status && <div className="chat-status" role="status"><span className="dots" aria-hidden="true" /> {chat.status}</div>}
           {chat.error?.retryable && (
             <button type="button" className="btn btn--outline" onClick={chat.retry} disabled={chat.busy}>
@@ -259,8 +311,9 @@ export default function ChatPage() {
         <form className="chat-input" onSubmit={sendText}>
           <label className="sr-only" htmlFor="chat-input">Message</label>
           <input
-            id="chat-input" className="input" value={text} maxLength={MAX_INPUT} disabled={chat.busy}
-            placeholder={chat.busy ? 'Working on it…' : 'Type a message'} onChange={(e) => setText(e.target.value)}
+            id="chat-input" ref={input} className="input" value={text} maxLength={MAX_INPUT} disabled={chat.busy}
+            placeholder={chat.busy ? 'Working on it…' : confirmed ? `${ASK_HINT}…` : 'Type a message'}
+            onChange={(e) => setText(e.target.value)}
           />
           {text.length > MAX_INPUT - 50 && <span className="chat-input__count">{MAX_INPUT - text.length}</span>}
           <button className="btn btn--primary btn--icon" type="submit" aria-label="Send" disabled={chat.busy || !text.trim()}>
