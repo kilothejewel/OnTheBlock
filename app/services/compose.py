@@ -36,7 +36,7 @@ from app.services.costs import Cost, estimate_stop
 from app.services.legs import Leg, plan_legs
 from app.services.llm import llm as default_llm
 from app.services.llm import template_stop, template_title
-from app.services.retrieval import GuideSnippet
+from app.services.retrieval import GuideSnippet, LiveDetails
 from app.services.scoring import Scored
 from app.services.skeleton import Slot
 
@@ -65,6 +65,8 @@ class PlanStop:
     sources: List[Source] = field(default_factory=list)
     copy_by: str = "llm"  # "llm" or "rules"
     alternatives: List[Scored] = field(default_factory=list)  # the rest of the Slot's top 5, for swaps (#99, #102)
+    live: Optional[LiveDetails] = None  # from the validator's live check (#99); never stored
+    badges: List[str] = field(default_factory=list)  # e.g. "hours not confirmed", shown on the Stop
 
     @property
     def place(self):
@@ -129,13 +131,18 @@ def _skeleton_slot(index: int, slot: Slot) -> SkeletonSlot:
     return SkeletonSlot(slot_id=f"s{index + 1}", kind=slot.kind, start=slot.start.strftime("%H:%M"), interest=slot.interest)
 
 
+def stop_cost(place, kind: str, brief: Brief, live=None) -> Cost:
+    """Per person, from the cost model (#96); the live check's price fields count once confirmed, never stored."""
+    fields = {"name": place.name, "area": place.area_id, "categories": place.categories, "google_place_id": place.google_place_id}
+    if live is not None and live.confirmed:
+        fields.update(confirmed=True, price_level=live.price_level, price_range=live.price_range)
+    return estimate_stop(fields, kind, get_city(brief.city))
+
+
 def _stop(index: int, slot: Slot, scored: Scored, copy: ComposedStop, keys: _Keys, brief: Brief,
           ranked: Sequence[Scored], copy_by: str) -> PlanStop:
     place = scored.candidate
-    cost = estimate_stop(
-        {"name": place.name, "area": place.area_id, "categories": place.categories, "google_place_id": place.google_place_id},
-        slot.kind, get_city(brief.city),
-    )
+    cost = stop_cost(place, slot.kind, brief)
     return PlanStop(
         slot_index=index, slot=slot, scored=scored, title=copy.title, why=copy.why, tip=copy.tip, cost=cost,
         sources=keys.sources(copy.source_refs), copy_by=copy_by,
