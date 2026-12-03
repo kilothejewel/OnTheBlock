@@ -15,6 +15,7 @@ export type BriefEvent = Schemas['BriefEvent'];
 export type MessageEvent = Schemas['MessageEvent'];
 export type StopEvent = Schemas['StopEvent'];
 export type PlanDoneEvent = Schemas['PlanDoneEvent'];
+export type PlanChangeEvent = Schemas['PlanChangeEvent'];
 export type AnswerEvent = Schemas['AnswerEvent'];
 export type ErrorEvent = Schemas['ErrorEvent'];
 

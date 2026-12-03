@@ -30,9 +30,9 @@ from app.core.security import get_actor
 from app.models.chat import BriefVersion, Chat, ChatMessage, PlanVersion
 from app.models.user import User
 from app.schemas.brief import Brief, readable_errors
-from app.schemas.chat import ChatOut
+from app.schemas.chat import ChatOut, PlanVersionOut
 from app.schemas.chat_events import (
-    AnswerEvent, BriefEvent, ChatCreate, ChatEventStream, ChipOut, ErrorEvent, MessageEvent, MessageIn, StatusEvent,
+    AnswerEvent, BriefEvent, ChatCreate, ChatEventStream, ChipOut, ErrorEvent, MessageEvent, MessageIn, RevertIn, StatusEvent,
 )
 from app.schemas.llm import Turn
 from app.services.conversation import ChipAnswer, ReviewAction, Typed, after_plan, merge, missing, next_step
@@ -41,6 +41,7 @@ from app.services.llm import request_country
 from app.services.places import places_service
 from app.services.plan_quota import give_back_plan, take_plan
 from app.services.planner import NoPlaces, make_plan
+from app.services.refine import CantChange, refine, revert
 from app.services.retrieval import LiveChecks
 
 log = logging.getLogger(__name__)
@@ -91,6 +92,23 @@ def get_chat(chat_id: str, db: Session = Depends(get_db), actor: User = Depends(
     brief = _latest_brief(db, chat)
     detail = ChatOut.model_validate(chat).model_dump()
     return ChatDetail(**detail, state=chat.state, brief=brief.data if brief else {"city": chat.city})
+
+
+@router.post("/{chat_id}/revert", response_model=PlanVersionOut, status_code=status.HTTP_201_CREATED)
+def revert_plan(chat_id: str, body: RevertIn, db: Session = Depends(get_db), actor: User = Depends(get_actor)) -> PlanVersionOut:
+    """Undo (#102): an earlier Plan version of this chat becomes the latest again, exactly as it was."""
+    chat = _own_chat(db, chat_id, actor)
+    if chat.state in ("planning", "refining"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Wait for the plan to finish first.")
+    try:
+        version = revert(db, chat.id, body.version_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan version not found")
+    db.add(ChatMessage(chat_id=chat.id, role="assistant", content="Undone: back to your previous plan."))
+    chat.state = "reviewing"
+    db.commit()
+    db.refresh(version)
+    return PlanVersionOut.model_validate(version)
 
 
 def _message(body: MessageIn):
@@ -150,9 +168,10 @@ class _Turn:
         chat.state = step.state
         db.commit()
 
-        if step.kind in ("plan", "change"):
-            # Until #102 lands, a change re-plans from the (possibly patched) Brief.
+        if step.kind == "plan" or (step.kind == "change" and not versions):
             await self.plan(brief, brief_row.version, back_to=previous_state)
+        elif step.kind == "change":
+            await self.change(step.change, brief, brief_row, versions[0])
         elif step.kind == "answer":
             await self.emit(AnswerEvent(demo=self.demo, text=NOT_YET))
             self._say(NOT_YET)
@@ -197,6 +216,31 @@ class _Turn:
         except Exception:
             give_back_plan(db, actor, quota.day)
             raise
+        review = after_plan(chat.state)
+        chat.state = review.state
+        await self.message(review.say, review.chips)
+
+    async def change(self, change, brief_data: Dict[str, Any], brief_row: BriefVersion, latest: PlanVersion) -> None:
+        """Change only what was asked (#102), then back to the review question."""
+        db, chat = self.db, self.chat
+        try:
+            brief = Brief.model_validate(brief_data)
+            result = await refine(db, chat.id, brief, latest, brief_row.version, change, emit=self.emit,
+                                  live=LiveChecks(db, pool=self.pool), demo=self.demo,
+                                  country=request_country(dict(self.request.headers)), pool=self.pool)
+        except CantChange as exc:
+            chat.state = "reviewing"
+            await self.message(str(exc), after_plan("reviewing").chips)
+            return
+        except ValidationError as exc:
+            chat.state = "reviewing"
+            await self.error("brief_invalid", " ".join(readable_errors(exc)) or "I couldn't make that change.")
+            return
+        if result.brief_patch is not None:
+            data = merge(brief_data, result.brief_patch)
+            db.add(BriefVersion(chat_id=chat.id, version=brief_row.version + 1, data=data))
+            await self.emit(BriefEvent(demo=self.demo, brief=data, missing=missing(data)))
+        await self.message(result.summary)
         review = after_plan(chat.state)
         chat.state = review.state
         await self.message(review.say, review.chips)

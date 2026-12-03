@@ -11,6 +11,11 @@ export function getChat(token: string, id: string): Promise<ChatDetail> {
   return apiFetch(`/chats/${encodeURIComponent(id)}`, { token });
 }
 
+/** Undo (#102): an earlier Plan version becomes the latest again. */
+export function revertPlan(token: string, chatId: string, versionId: string): Promise<unknown> {
+  return apiFetch(`/chats/${encodeURIComponent(chatId)}/revert`, { token, method: 'POST', body: { version_id: versionId } });
+}
+
 /**
  * POST a message and call onEvent for each event as it arrives. Resolves when
  * the stream ends; throws ApiError when the request is refused (404, 429, …)

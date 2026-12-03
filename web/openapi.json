@@ -355,6 +355,64 @@
         }
       }
     },
+    "/api/v1/chats/{chat_id}/revert": {
+      "post": {
+        "tags": [
+          "chats"
+        ],
+        "summary": "Revert Plan",
+        "description": "Undo (#102): an earlier Plan version of this chat becomes the latest again, exactly as it was.",
+        "operationId": "revert_plan_api_v1_chats__chat_id__revert_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chat Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevertIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanVersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chats/{chat_id}/messages": {
       "post": {
         "tags": [
@@ -1738,6 +1796,9 @@
                 "$ref": "#/components/schemas/StopEvent"
               },
               {
+                "$ref": "#/components/schemas/PlanChangeEvent"
+              },
+              {
                 "$ref": "#/components/schemas/PlanDoneEvent"
               },
               {
@@ -1755,6 +1816,7 @@
                 "brief": "#/components/schemas/BriefEvent",
                 "error": "#/components/schemas/ErrorEvent",
                 "message": "#/components/schemas/MessageEvent",
+                "plan.change": "#/components/schemas/PlanChangeEvent",
                 "plan.done": "#/components/schemas/PlanDoneEvent",
                 "plan.stop": "#/components/schemas/StopEvent",
                 "status": "#/components/schemas/StatusEvent"
@@ -2749,6 +2811,36 @@
         ],
         "title": "PlacePhoto"
       },
+      "PlanChangeEvent": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          },
+          "type": {
+            "type": "string",
+            "const": "plan.change",
+            "title": "Type",
+            "default": "plan.change"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "previous_version_id": {
+            "type": "string",
+            "title": "Previous Version Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "previous_version_id"
+        ],
+        "title": "PlanChangeEvent",
+        "description": "Before a changed Plan's Stops: what changed, and the version Undo goes back to (#102)."
+      },
       "PlanDoneEvent": {
         "properties": {
           "demo": {
@@ -2905,6 +2997,19 @@
           "created_at"
         ],
         "title": "PlanVersionOut"
+      },
+      "RevertIn": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "title": "Version Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version_id"
+        ],
+        "title": "RevertIn"
       },
       "SavedStop": {
         "properties": {
