@@ -70,7 +70,8 @@ class PlaceCandidate:
     interests: List[str]
     confidence: Optional[float]
     website: Optional[str] = None
-    trending: float = 0.0  # from the trending list (#124), 0 until it lands
+    trending: float = 0.0  # from the trending list (#124), 0..1, 0 until it lands
+    guide_mentions: int = 0  # guides that mention it (#123), 0 until it lands
     guide_snippets: List[str] = field(default_factory=list)  # from the guide library (#123), empty until it lands
 
     @classmethod
