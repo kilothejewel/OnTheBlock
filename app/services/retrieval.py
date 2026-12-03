@@ -56,6 +56,16 @@ CLOSED_RETRY_AFTER = timedelta(days=30)
 NEIGHBOUR_GAP_M = 2000  # Areas whose edges are this close count as neighbours
 
 
+@dataclass(frozen=True)
+class GuideSnippet:
+    """A line from a guide (Wikivoyage, Wikipedia, #123) and where it's from, for the CC BY-SA credit (#111)."""
+
+    text: str
+    source_title: str
+    url: str
+    licence: str = "CC BY-SA 4.0"
+
+
 @dataclass
 class PlaceCandidate:
     """A catalogue place that could fill a Slot. Our data only: no Google fields."""
@@ -72,7 +82,7 @@ class PlaceCandidate:
     website: Optional[str] = None
     trending: float = 0.0  # from the trending list (#124), 0..1, 0 until it lands
     guide_mentions: int = 0  # guides that mention it (#123), 0 until it lands
-    guide_snippets: List[str] = field(default_factory=list)  # from the guide library (#123), empty until it lands
+    guide_snippets: List["GuideSnippet"] = field(default_factory=list)  # from the guide library (#123), empty until it lands
 
     @classmethod
     def of(cls, place: Place) -> "PlaceCandidate":

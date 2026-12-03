@@ -4,7 +4,6 @@ import pytest
 
 from app.models.itinerary import Itinerary
 from app.models.user import User
-from app.services import itinerary as itinerary_module
 
 PLAN = {
     "title": "A day out in Cape Town",
@@ -83,19 +82,6 @@ def test_plans_saved_before_stops_were_typed_still_load(client, auth_headers, db
     assert items[0]["rating"] == 4.4  # unknown keys from old Plans come back as they were
     assert items[1]["price_level"] is None
     assert items[2]["activity"] == ""
-
-
-def test_costs_from_the_model_become_whole_non_negative_amounts():
-    items = [
-        {"activity": "Lunch", "estimated_cost": 14.6},
-        {"activity": "Tip", "estimated_cost": -3},
-        {"activity": "Walk", "estimated_cost": "about 10"},
-        {"activity": "Park"},
-    ]
-
-    enriched = itinerary_module.itinerary_service._validate_and_enrich_items(items, {})
-
-    assert [item["estimated_cost"] for item in enriched] == [15, 0, 0, 0]
 
 
 def test_openapi_shows_the_stop_and_a_typed_generate_response(client):

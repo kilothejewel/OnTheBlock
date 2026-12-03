@@ -141,7 +141,11 @@ def test_requests_with_no_token_never_reach_google_or_an_llm(client, outbound_ht
 
     monkeypatch.setattr(places_service, "api_key", "a-real-looking-key")
     llm_calls = []
-    monkeypatch.setattr(itinerary_module.itinerary_service, "client", type("C", (), {"chat": property(lambda self: llm_calls.append(1))})())
+    class Spy:
+        async def compose_plan(self, *args, **kwargs):
+            llm_calls.append(1)
+
+    monkeypatch.setattr(itinerary_module, "llm", Spy())  # Gemini and Groq calls would also show in outbound_http
 
     resp = client.request(method, path, json=PLAN if method == "POST" else None)
 

@@ -31,10 +31,10 @@ CANDIDATES = {
     "s2": [Candidate(key="s2c1", name="Club A", area="City Bowl", score=0.5), Candidate(key="s2c2", name="Club B", score=0.8)],
 }
 COMPOSE_OUT = {
-    "intro": "A green afternoon, then dancing.",
+    "title": "A green afternoon, then dancing",
     "stops": {
-        "s1": {"candidate_key": "s1c2", "title": "Lion's Head", "description": "Hike up for sunset."},
-        "s2": {"candidate_key": "s2c2", "title": "Club B", "description": "Amapiano till late."},
+        "s1": {"choice": "s1c2", "title": "Lion's Head", "why": "Hike up for sunset.", "tip": None},
+        "s2": {"choice": "s2c2", "title": "Club B", "why": "Amapiano till late.", "tip": "Go after 11."},
     },
 }
 
@@ -129,7 +129,7 @@ class TestProviders:
         schema = compose_schema(SKELETON, CANDIDATES)
         stops = schema["properties"]["stops"]
         assert stops["required"] == ["s1", "s2"]
-        assert stops["properties"]["s1"]["properties"]["candidate_key"]["enum"] == ["s1c1", "s1c2"]
+        assert stops["properties"]["s1"]["properties"]["choice"]["enum"] == ["s1c1", "s1c2"]
         assert stops["additionalProperties"] is False
 
 
@@ -171,8 +171,15 @@ class TestFallbacks:
         result = await intake(providers)
         assert result.meta.fallbacks == ["gemini:invalid_output"]
 
-    async def test_a_composed_key_that_wasnt_offered_is_invalid_output(self, providers, route):
-        made_up = {**COMPOSE_OUT, "stops": {**COMPOSE_OUT["stops"], "s2": {"candidate_key": "s9c9", "title": "x", "description": "y"}}}
+    async def test_a_key_that_wasnt_offered_gets_one_repair_try_then_that_slot_is_missing(self, providers, route, outbound_http):
+        made_up = {**COMPOSE_OUT, "stops": {**COMPOSE_OUT["stops"], "s2": {"choice": "s9c9", "title": "x", "why": "y", "tip": None}}}
+        route["generativelanguage.googleapis.com"] += [gemini_reply(made_up), gemini_reply(made_up)]
+        result = await LLMChain(providers, quota=AllowAll()).compose_plan(SKELETON, CANDIDATES, {})
+        assert result.meta.provider == "gemini" and len(outbound_http.requests) == 2
+        assert [s.slot_id for s in result.stops] == ["s1"] and result.missing == ["s2"]
+
+    async def test_every_slot_wrong_falls_over_to_the_next_provider(self, providers, route):
+        made_up = {"title": "x", "stops": {sid: {"choice": "s9c9", "title": "x", "why": "y", "tip": None} for sid in ("s1", "s2")}}
         route["generativelanguage.googleapis.com"] += [gemini_reply(made_up), gemini_reply(made_up)]
         route["api.groq.com"] += [groq_reply(made_up), groq_reply(made_up)]
         result = await LLMChain(providers, quota=AllowAll()).compose_plan(SKELETON, CANDIDATES, {})
@@ -246,8 +253,7 @@ class TestPrivacy:
                 for name in names:
                     if name.split(".")[0] in {s.split(".")[0] for s in sdks} and (name.startswith(sdks)):
                         offenders.append(f"{path.relative_to(app)}: {name}")
-        # The v1 planner keeps openai until #118 removes it.
-        assert offenders == ["services\\itinerary.py: openai"] or offenders == ["services/itinerary.py: openai"]
+        assert offenders == []
 
 
 class TestRegion:
@@ -289,8 +295,8 @@ class TestRules:
 
     async def test_compose_writes_template_copy_from_the_top_candidate(self):
         result = await RulesLLMClient().compose_plan(SKELETON, CANDIDATES, {"city": "cape-town"})
-        assert result.intro == "Here's your Plan for Cape Town."
-        assert result.stops[0].title == "Kirstenbosch" and "Newlands" in result.stops[0].description
+        assert result.title == "Your day out in Cape Town"
+        assert result.stops[0].title == "Kirstenbosch" and "Newlands" in result.stops[0].why
 
 
 async def test_the_fake_client_replays_results_and_failures():

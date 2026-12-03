@@ -55,7 +55,6 @@ Only needed if you're working on the live Google Places or LLM paths. Use **your
 - `OTB_GOOGLE_PLACES_API_KEY`: a Google Maps Platform key with **Places API (New)** enabled.
 - `OTB_GEMINI_API_KEY`: a Gemini API key from Google AI Studio, on a project **without billing**, so it stays on the free tier.
 - `OTB_GROQ_API_KEY`: a Groq key on the free plan.
-- `OTB_OPENAI_API_KEY`: only for the v1 form planner, until #118 removes it.
 
 Without the Gemini and Groq keys the chat planner uses its rules client, which needs no model (`app/services/llm.py`). Free-tier providers may read prompts, so never put real personal details in test chats. Before adding a Google key, set a daily quota on the Places API and a budget alert in Google Cloud.
 
@@ -71,7 +70,6 @@ v2 runs on free tiers only. The code stops first (the quota guard, `app/services
 | Google Cloud billing | the billing account | Budget alert at **USD 1**; budget → Pub/Sub → function that disables billing | Places stops ("not confirmed") instead of charging |
 | Gemini | AI Studio key on a project with **no billing account** | Free tier only | Intake and compose (#90) |
 | Groq | Free plan, **no card** | Free plan only | Second LLM provider (#90) |
-| OpenAI | none | Key deleted | v1 planner, being retired (#118) |
 
 Don't raise any Text Search quota above 30/day until #127 has merged. Without the split keys (local dev), the API uses `OTB_GOOGLE_PLACES_API_KEY` for everything.
 
@@ -94,7 +92,7 @@ Guests (#125): `POST /auth/guest` gives a 30-day token. Limits: `OTB_GUEST_SESSI
 CI runs all of these on every pull request, and a PR can't merge until they pass.
 
 ```bash
-pytest                      # API tests on in-memory SQLite, with Google and OpenAI mocked
+pytest                      # API tests on in-memory SQLite, with Google and the LLMs mocked
 cd web && npm run lint && npm test && npm run build   # npm test: Vitest, for web/src/lib
 ```
 
@@ -143,7 +141,7 @@ Render runs `python -m app.migrate` every time it starts the API (each deploy, r
 - **Store only Google place IDs.** Don't persist Google's names, ratings, addresses, photos or coordinates; fetch them when shown ([ADR 0002](docs/adr/0002-store-only-google-place-ids.md)).
 - **Credit Google.** Wherever Google Places data or photos appear, show the "Google Maps" attribution and the photo author's credit.
 - **No silent Demo data.** Demo data is only for running without keys and is always labelled. If a live call fails, show an error ([ADR 0003](docs/adr/0003-no-silent-demo-fallback.md)).
-- **Mind the cost.** Endpoints that call Google or OpenAI need a strict rate limit (`@limiter.limit(...)`) and should never run for visitors who aren't signed in.
+- **Mind the cost.** Endpoints that call Google or an LLM need a strict rate limit (`@limiter.limit(...)`) and should never run for visitors who aren't signed in.
 
 ## License
 
