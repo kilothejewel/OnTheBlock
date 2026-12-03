@@ -1239,6 +1239,8 @@ export interface components {
              * @default []
              */
             notes?: string[];
+            /** Trace Id */
+            trace_id?: string | null;
         };
         /** PlanVersionData */
         PlanVersionData: {

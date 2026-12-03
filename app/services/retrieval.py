@@ -222,13 +222,17 @@ class LiveChecks:
         self.limit = settings.LIVE_CHECKS_PER_PLAN if limit is None else limit
         self.today = today or date.today()
         self.calls = 0  # Google calls made, for the planner trace (#105)
+        self.refused = 0  # checks the quota guard refused (#121)
+        self.capped = 0  # checks past the per-Plan cap
 
     async def check(self, candidate: PlaceCandidate) -> LiveDetails:
         if not self.places.live:
             return LiveDetails(confirmed=False, reason="no_key")
         if self.calls >= self.limit:
+            self.capped += 1
             return LiveDetails(confirmed=False, reason="cap")
         if not self.quota.take(LIVE_RESOURCE, pool=self.pool):
+            self.refused += 1
             return LiveDetails(confirmed=False, reason="quota")
         self.calls += 1
         from app.services.places import PlacesError

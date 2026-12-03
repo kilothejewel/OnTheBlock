@@ -35,6 +35,7 @@ from app.services.retrieval import PlaceCandidate, candidates_for, slot_interest
 from app.services.scoring import rank_plan
 from app.services.skeleton import Slot, build_skeleton
 from app.services.sun import sunset
+from app.services.trace import Trace
 from app.services.validate import Validated, totals, validate
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,17 @@ DEMO_INTERESTS = {
     "outdoor": ("nature", "beach", "family"),
     "nightlife": ("clubbing", "bars", "live_music"),
 }
+
+
+class TimedLive:
+    """Wraps the live checks so the trace gets their time apart from the rest of validation."""
+
+    def __init__(self, checks, trace: Trace):
+        self.checks, self.trace = checks, trace
+
+    async def check(self, candidate):
+        with self.trace.step("live_check"):
+            return await self.checks.check(candidate)
 
 
 class NoPlaces(Exception):
@@ -137,28 +149,43 @@ def _where(brief: Brief) -> str:
 
 
 async def make_plan(db: Session, chat_id: str, brief: Brief, brief_version: int, *, emit: Emit, live=None,
-                    llm=default_llm, demo: bool = False, country: Optional[str] = None, pool: str = "users") -> PlanResult:
+                    llm=default_llm, demo: bool = False, country: Optional[str] = None, pool: str = "users",
+                    trace: Optional[Trace] = None) -> PlanResult:
+    trace = trace or Trace(chat_id, brief.city)
+    trace.data["demo"] = demo
+    trace.brief(brief)
     city = get_city(brief.city)
     slots = build_skeleton(brief, sunset(city, brief.date))
+    trace.slots(slots)
     interests = ", ".join(i.interest.replace("_", " ") for i in brief.interests[:3]) or "good"
     await emit(StatusEvent(demo=demo, text=f"Finding {interests} spots in {_where(brief)}…"))
 
-    candidates = demo_candidates(slots, brief) if demo else candidates_for(db, slots, brief)
-    if not any(candidates.values()):
-        raise NoPlaces(city.name)
-    ranked = rank_plan(slots, candidates, brief)
+    with trace.step("retrieve"):
+        candidates = demo_candidates(slots, brief) if demo else candidates_for(db, slots, brief)
+        trace.candidates(candidates)
+        if not any(candidates.values()):
+            raise NoPlaces(city.name)
+        ranked = rank_plan(slots, candidates, brief)
 
     await emit(StatusEvent(demo=demo, text="Writing your plan…"))
-    plan = await compose(slots, ranked, brief, llm=llm, country=country, pool=pool)
+    with trace.step("compose"):
+        plan = await compose(slots, ranked, brief, llm=llm, country=country, pool=pool)
+    trace.llm("compose", plan.meta)
     if not plan.stops:
         raise NoPlaces(city.name)
 
     await emit(StatusEvent(demo=demo, text="Checking opening hours and your budget…"))
-    validated = await validate(plan, brief, live=None if demo else live, llm=llm)
+    checks = None if demo else live
+    try:
+        with trace.step("validate"):
+            validated = await validate(plan, brief, live=TimedLive(checks, trace) if checks is not None else None, llm=llm)
+    finally:
+        trace.live(checks)  # counted even if validation fails
+    trace.plan(validated)
     if not validated.plan.stops:
         raise NoPlaces(city.name)
 
-    version = PlanVersion(chat_id=chat_id, brief_version=brief_version,
+    version = PlanVersion(chat_id=chat_id, brief_version=brief_version, trace_id=trace.id,
                           data=stored(validated.plan, validated.notes).model_dump(mode="json"))
     db.add(version)
     db.commit()
@@ -167,7 +194,7 @@ async def make_plan(db: Session, chat_id: str, brief: Brief, brief_version: int,
         await emit(event)
     low, high, _ = totals(validated.plan)
     await emit(PlanDoneEvent(demo=demo, plan_version_id=version.id, title=validated.plan.title, total_min=low,
-                             total_max=high, currency=city.currency, notes=validated.notes))
+                             total_max=high, currency=city.currency, notes=validated.notes, trace_id=trace.id))
     log.info("plan made", extra={"chat_id": chat_id, "stops": len(validated.plan.stops), "swaps": validated.swaps,
                                  "provider": plan.meta.provider, "demo": demo,
                                  "issues": [i.code for i in validated.issues]})

@@ -119,6 +119,7 @@ class PlanDoneEvent(_Event):
     total_max: Optional[int] = None
     currency: str
     notes: List[str] = []
+    trace_id: Optional[str] = None  # the planner trace (#105), for an admin's debug view
 
 
 class PlanChangeEvent(_Event):

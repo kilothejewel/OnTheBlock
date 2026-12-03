@@ -16,6 +16,7 @@ keep-alive comment every 10 s; if the client goes away, the work stops.
 
 import asyncio
 import logging
+import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 from urllib.parse import quote
 
@@ -51,6 +52,7 @@ from app.services.fallback import as_meta, emergency, loggable, off_topic
 from app.services.planner import NoPlaces, demo_pool, make_plan
 from app.services.refine import CantChange, refine, revert
 from app.services.retrieval import LiveChecks, PlaceCandidate
+from app.services.trace import Trace
 
 log = logging.getLogger(__name__)
 
@@ -136,6 +138,15 @@ class _Turn:
         self.db, self.chat, self.actor, self.request, self.emit = db, chat, actor, request, emit
         self.demo = not places_service.live
         self.pool = "guests" if actor.is_guest else "users"
+        self.trace: Optional[Trace] = None  # set while a Plan is made or changed (#105)
+        self.intake_ms = 0.0
+        self.used_llm = False
+
+    def _trace(self, city: str, kind: str) -> Trace:
+        self.trace = Trace(self.chat.id, city, kind=kind)
+        self.trace.data["latency_ms"]["intake"] = self.intake_ms
+        self.trace.data["intake_used_llm"] = self.used_llm
+        return self.trace
 
     def _say(self, text: str) -> None:
         if text:
@@ -163,9 +174,12 @@ class _Turn:
 
         if isinstance(message, Typed):
             await self.emit(StatusEvent(demo=self.demo, text="Understanding…"))
+        started = time.perf_counter()
         step = await next_step(chat.state, brief, message, plan_stops=plan_stops, changes_made=max(0, len(versions) - 1),
                                is_guest=self.actor.is_guest, history=history,
                                country=request_country(dict(self.request.headers)), pool=self.pool)
+        self.intake_ms = round((time.perf_counter() - started) * 1000, 1)
+        self.used_llm = step.used_llm
 
         if step.brief_patch is not None and step.brief_patch.model_fields_set:
             brief = merge(brief, step.brief_patch)
@@ -218,17 +232,21 @@ class _Turn:
             await self.error(code, text)
             return
 
+        trace = self._trace(brief.city, "plan")
+        live = LiveChecks(db, pool=self.pool)
         try:
-            await make_plan(db, chat.id, brief, brief_version, emit=self.emit, live=LiveChecks(db, pool=self.pool),
-                            demo=self.demo, country=request_country(dict(self.request.headers)), pool=self.pool)
+            await make_plan(db, chat.id, brief, brief_version, emit=self.emit, live=live,
+                            demo=self.demo, country=request_country(dict(self.request.headers)), pool=self.pool, trace=trace)
         except NoPlaces:
             give_back_plan(db, actor, quota.day)
             chat.state = back_to if back_to != "planning" else "collecting"
             await self.error("no_places", NO_PLACES.format(city=CITIES[brief.city].name))
+            trace.finish(db, "no_places")
             return
         except Exception:
             give_back_plan(db, actor, quota.day)
             raise
+        trace.finish(db, "ok")
         review = after_plan(chat.state)
         chat.state = review.state
         await self.message(review.say, review.chips)
@@ -236,19 +254,23 @@ class _Turn:
     async def change(self, change, brief_data: Dict[str, Any], brief_row: BriefVersion, latest: PlanVersion) -> None:
         """Change only what was asked (#102), then back to the review question."""
         db, chat = self.db, self.chat
+        trace = self._trace(chat.city, "change")
         try:
             brief = Brief.model_validate(brief_data)
             result = await refine(db, chat.id, brief, latest, brief_row.version, change, emit=self.emit,
                                   live=LiveChecks(db, pool=self.pool), demo=self.demo,
-                                  country=request_country(dict(self.request.headers)), pool=self.pool)
+                                  country=request_country(dict(self.request.headers)), pool=self.pool, trace=trace)
         except CantChange as exc:
             chat.state = "reviewing"
             await self.message(str(exc), after_plan("reviewing").chips)
+            trace.finish(db, "cant_change")
             return
         except ValidationError as exc:
             chat.state = "reviewing"
             await self.error("brief_invalid", " ".join(readable_errors(exc)) or "I couldn't make that change.")
+            trace.finish(db, "brief_invalid")
             return
+        trace.finish(db, "ok")
         if result.brief_patch is not None:
             data = merge(brief_data, result.brief_patch)
             db.add(BriefVersion(chat_id=chat.id, version=brief_row.version + 1, data=data))
@@ -357,6 +379,8 @@ async def send_message(chat_id: str, body: MessageIn, request: Request, db: Sess
             db.rollback()
             chat.state = state_before if state_before not in ("planning", "refining") else "collecting"
             db.commit()
+            if turn.trace is not None:
+                turn.trace.finish(db, "cancelled")
             raise
         except Exception:
             log.exception("chat turn failed", extra={"chat_id": chat.id})
@@ -364,6 +388,8 @@ async def send_message(chat_id: str, body: MessageIn, request: Request, db: Sess
             chat.state = state_before if state_before not in ("planning", "refining") else "collecting"
             await turn.error("server_error", BUSY, retryable=True)
             db.commit()
+            if turn.trace is not None:
+                turn.trace.finish(db, "error")
         finally:
             await queue.put(None)
 

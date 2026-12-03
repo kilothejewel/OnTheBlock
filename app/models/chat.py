@@ -92,3 +92,18 @@ class UnansweredQuestion(Base):
     reason = Column(String(40), nullable=False)  # partial, no_evidence, rejected, system_trouble
     level = Column(Integer, nullable=False)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class PlanTrace(Base):
+    """One record per Plan generation or change (#105), kept 30 days: what happened, how long, what it cost in quota."""
+
+    __tablename__ = "plan_traces"
+
+    id = Column(String(32), primary_key=True)  # the trace_id
+    chat_id = Column(String(36), ForeignKey("chats.id", ondelete="CASCADE"), nullable=True, index=True)
+    city = Column(String(40), nullable=False)
+    kind = Column(String(12), nullable=False)  # "plan" or "change"
+    outcome = Column(String(24), nullable=False)  # ok, no_places, cant_change, error, cancelled
+    total_ms = Column(Integer, nullable=False, default=0)
+    data = Column(JSON, nullable=False)  # the full record; no keys, no user details
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
