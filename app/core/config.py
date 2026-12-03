@@ -111,6 +111,13 @@ class Settings(BaseSettings):
     BAYES_PRIOR_RATING: float = 4.2  # m
     BAYES_PRIOR_REVIEWS: int = 50  # C
     MIN_BAYES: float = 3.9
+    # Legs between Stops (#97). Rates come from app/data/costs, never from here.
+    LEG_ROAD_FACTOR: float = 1.3  # road km per straight-line km
+    LEG_SPEED_DAY_KMH: float = 25.0  # average door-to-door city driving by day
+    LEG_SPEED_NIGHT_KMH: float = 35.0
+    LEG_WALK_KMH: float = 4.5
+    LEG_WALK_MAX_KM: float = 1.2
+    LEG_PICKUP_MINUTES: int = 5  # waiting for an e-hailing car
     CHANGES_PER_CHAT: int = 10  # Plan changes in one chat (#168, #116)
     GUEST_PLANS_PER_DAY: int = 1  # new Plans per guest per UTC day
     GUEST_PLANS_PER_IP_DAY: int = 3  # guest Plans per IP per day
