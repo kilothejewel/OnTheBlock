@@ -161,16 +161,16 @@ function PlanningProvider({ children }) {
   const [chosenCity, setCity] = useState(storedCity);
   const city = cities.length > 0 && !cityBySlug(cities, chosenCity) ? cities[0].slug : chosenCity;
   // Discover
-  const [searchQuery, setSearchQuery] = useState('trendy cafes');
+  const [searchQuery, setSearchQuery] = useState('');
   const [places, setPlaces] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   // A failed search or Plan the user can retry: { message }, shown with a Retry button.
   const [searchError, setSearchError] = useState(null);
   const [planError, setPlanError] = useState(null);
   // Plan form and the unsaved Plan
-  const [budget, setBudget] = useState('$$');
+  const [budget, setBudget] = useState(''); // nothing pre-picked: the user chooses
   const [duration, setDuration] = useState(1);
-  const [preferences, setPreferences] = useState('art, coffee, beach vibes');
+  const [preferences, setPreferences] = useState('');
   const [previewItinerary, setPreviewItinerary] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [savingTrip, setSavingTrip] = useState(false);
@@ -193,12 +193,15 @@ function PlanningProvider({ children }) {
     rememberCity(slug);
   }, [city]);
 
-  const search = useCallback(async () => {
-    if (!searchQuery.trim()) return;
+  // query: a category chip passes its own words, so it doesn't wait for the
+  // state update; the form and Retry use what's in the search box.
+  const search = useCallback(async (query = searchQuery) => {
+    const q = typeof query === 'string' ? query.trim() : searchQuery.trim();
+    if (!q) return;
     setSearchLoading(true);
     setSearchError(null);
     try {
-      setPlaces(await api(`/hotspots/recommend?query=${encodeURIComponent(searchQuery.trim())}&city=${city}`));
+      setPlaces(await api(`/hotspots/recommend?query=${encodeURIComponent(q)}&city=${city}`));
     } catch (err) {
       if (err.retryable) setSearchError({ message: err.message || "Couldn't load places. Please try again." });
       else reportError(err, "Couldn't load places. Please try again.");

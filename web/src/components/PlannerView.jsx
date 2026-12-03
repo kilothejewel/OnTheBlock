@@ -90,7 +90,8 @@ export function PlannerForm({ city, onCityChange, onRequestCity, budget, setBudg
           />
         </div>
 
-        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={generating}>
+        {!budget && <p className="muted planner__hint" id="plan-budget-hint">Pick a budget to plan your day.</p>}
+        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={generating || !budget} aria-describedby={budget ? undefined : 'plan-budget-hint'}>
           {generating
             ? <><LoaderCircle size={18} className="spinner" aria-hidden="true" /> Building your plan…</>
             : <><Sparkles size={18} aria-hidden="true" /> Plan my {Number(duration) === 1 ? 'day' : `${duration} days`}</>}
