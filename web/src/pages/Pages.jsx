@@ -20,6 +20,7 @@ export function DiscoverPage() {
       searchQuery={planning.searchQuery}
       setSearchQuery={planning.setSearchQuery}
       onSearch={requireSignIn((e) => { if (e) e.preventDefault(); planning.search(); })}
+      onPickCategory={requireSignIn((category) => { planning.setSearchQuery(category); planning.search(category); })}
       searchLoading={planning.searchLoading}
       searchError={planning.searchError}
       onRetry={() => planning.search()}
@@ -63,7 +64,7 @@ export function PlanPage() {
         busy={planning.generating || planning.savingTrip}
         onSave={async () => {
           const saved = await planning.savePlan();
-          if (saved) navigate(`/trips/${saved.id}`);
+          if (saved) navigate(`/history/${saved.id}`);
         }}
         onRegenerate={() => planning.generate()}
         onEditRequest={() => { planning.clearPreview(); window.scrollTo({ top: 0 }); }}
@@ -93,7 +94,7 @@ export function TripsPage() {
   return (
     <TripsView
       trips={savedItineraries}
-      onOpen={(trip) => navigate(`/trips/${trip.id}`)}
+      onOpen={(trip) => navigate(`/history/${trip.id}`)}
       onPlan={() => navigate('/plan')}
     />
   );
@@ -101,13 +102,13 @@ export function TripsPage() {
 
 function TripNotFound() {
   return (
-    <EmptyState icon={MapPinOff} title="Trip not found" action={<Link className="btn btn--primary" to="/trips">Back to Trips</Link>}>
-      This Trip doesn't exist, or it belongs to another account.
+    <EmptyState icon={MapPinOff} title="Plan not found" action={<Link className="btn btn--primary" to="/history">Back to History</Link>}>
+      This Plan doesn't exist, or it belongs to another account.
     </EmptyState>
   );
 }
 
-// /trips/:id, opened from Trips or straight from a link.
+// /history/:id, opened from History or straight from a link.
 export function TripPage() {
   const { id } = useParams();
   const { api } = useSession();
@@ -130,16 +131,16 @@ export function TripPage() {
   if (tripId === null) return <TripNotFound />;
   const trip = known || (fetched?.id === tripId ? fetched.trip : undefined);
   if (trip === null) return <TripNotFound />;
-  if (trip === undefined) return <p className="muted" role="status">Loading your Trip…</p>;
+  if (trip === undefined) return <p className="muted" role="status">Loading your Plan…</p>;
 
   return (
     <TripView
       key={trip.id}
       itinerary={trip}
       mode="saved"
-      onBack={() => navigate('/trips')}
+      onBack={() => navigate('/history')}
       onDelete={async (tripToDelete) => {
-        if (await deleteTrip(tripToDelete)) navigate('/trips', { replace: true });
+        if (await deleteTrip(tripToDelete)) navigate('/history', { replace: true });
       }}
     />
   );

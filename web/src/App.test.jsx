@@ -78,8 +78,10 @@ describe('every screen has a URL', () => {
   it.each([
     ['/discover', "What's good on the block?"],
     ['/plan', 'Plan a day out on your budget'],
-    ['/trips', 'Saved trips'],
-    ['/saved', 'Saved places'],
+    ['/history', 'Your plans'],
+    ['/favorites', 'Your favorite places'],
+    ['/trips', 'Your plans'], // old address, redirected
+    ['/saved', 'Your favorite places'], // old address, redirected
   ])('opening %s (as on a refresh) shows that screen', async (path, title) => {
     renderAt(path, SIGNED_IN);
     expect(await heading(title)).toBeTruthy();
@@ -107,7 +109,7 @@ describe('signed-out visitors', () => {
     expect(calls).toEqual(['GET /cities']); // nothing of an account's to load for a visitor
   });
 
-  it.each(['/trips', '/trips/7', '/saved'])('are sent from %s to /login', async (path) => {
+  it.each(['/history', '/history/7', '/favorites', '/trips/7'])('are sent from %s to /login', async (path) => {
     renderAt(path, SIGNED_OUT);
     expect(await heading('Welcome back')).toBeTruthy();
   });
@@ -137,28 +139,33 @@ describe('signed-out visitors', () => {
   });
 });
 
-describe('/trips/:id', () => {
-  it('opens that Trip directly', async () => {
+describe('/history/:id', () => {
+  it('opens that Plan directly', async () => {
+    renderAt('/history/7', SIGNED_IN);
+    expect(await heading(TRIP.title)).toBeTruthy();
+  });
+
+  it('still opens from an old /trips/:id link', async () => {
     renderAt('/trips/7', SIGNED_IN);
     expect(await heading(TRIP.title)).toBeTruthy();
   });
 
-  it('shows "Trip not found" for a Trip that is not yours', async () => {
-    const calls = renderAt('/trips/99', SIGNED_IN, { ...LIBRARY, 'GET /itineraries/99': [404, { detail: 'Itinerary not found or unauthorized to view' }] });
-    expect(await screen.findByText('Trip not found')).toBeTruthy();
+  it('shows "Plan not found" for a Plan that is not yours', async () => {
+    const calls = renderAt('/history/99', SIGNED_IN, { ...LIBRARY, 'GET /itineraries/99': [404, { detail: 'Itinerary not found or unauthorized to view' }] });
+    expect(await screen.findByText('Plan not found')).toBeTruthy();
     expect(calls).toContain('GET /itineraries/99');
   });
 
-  it('shows "Trip not found" for an id that is not a number', async () => {
-    renderAt('/trips/abc', SIGNED_IN);
-    expect(await screen.findByText('Trip not found')).toBeTruthy();
+  it('shows "Plan not found" for an id that is not a number', async () => {
+    renderAt('/history/abc', SIGNED_IN);
+    expect(await screen.findByText('Plan not found')).toBeTruthy();
   });
 
-  it('goes back to Trips from a Trip', async () => {
-    renderAt('/trips/7', SIGNED_IN);
+  it('goes back to History from a Plan', async () => {
+    renderAt('/history/7', SIGNED_IN);
     await heading(TRIP.title);
-    fireEvent.click(screen.getByRole('button', { name: /all trips/i }));
-    expect(await heading('Saved trips')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /all plans/i }));
+    expect(await heading('Your plans')).toBeTruthy();
   });
 });
 
@@ -173,10 +180,10 @@ describe('the browser back button', () => {
     );
     await heading("What's good on the block?");
 
-    const [tripsTab] = screen.getAllByRole('button', { name: 'Trips' });
-    fireEvent.click(tripsTab);
-    expect(await heading('Saved trips')).toBeTruthy();
-    expect(window.location.pathname).toBe('/trips');
+    const [historyTab] = screen.getAllByRole('button', { name: 'History' });
+    fireEvent.click(historyTab);
+    expect(await heading('Your plans')).toBeTruthy();
+    expect(window.location.pathname).toBe('/history');
 
     await act(async () => {
       window.history.back();

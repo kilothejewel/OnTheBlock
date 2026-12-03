@@ -127,7 +127,7 @@ function AddStopSheet({ day, places, initialPlaceId, onAdd, onClose }) {
           </div>
 
           <div className="field">
-            <span className="field__label" id="add-stop-which">From your saved places</span>
+            <span className="field__label" id="add-stop-which">From your Favorites</span>
             <div className="pick-list" role="radiogroup" aria-labelledby="add-stop-which">
               {places.map((p) => (
                 <button
@@ -210,7 +210,7 @@ export default function TripView({
   const actionsPreview = (
     <>
       <button type="button" className="btn btn--primary btn--lg btn--block" onClick={onSave} disabled={busy}>
-        <Heart size={18} aria-hidden="true" /> Save to Trips
+        <Heart size={18} aria-hidden="true" /> Save to History
       </button>
       <button type="button" className="btn btn--outline btn--lg btn--block" onClick={onRegenerate} disabled={busy}>
         {busy ? <LoaderCircle size={18} className="spinner" aria-hidden="true" /> : <RefreshCw size={18} aria-hidden="true" />}
@@ -241,12 +241,12 @@ export default function TripView({
       <div className="trip__main">
         {!isPreview && (
           <button type="button" className="btn btn--ghost trip__back" onClick={onBack}>
-            <ArrowLeft size={18} aria-hidden="true" /> All trips
+            <ArrowLeft size={18} aria-hidden="true" /> All plans
           </button>
         )}
 
         <header className="trip__header">
-          <span className="eyebrow">{isPreview ? 'Your plan · not saved yet' : 'Saved trip'}</span>
+          <span className="eyebrow">{isPreview ? 'Your plan · not saved yet' : 'Saved plan'}</span>
           <h1 className="page-title">{itinerary.title}</h1>
           <div className="trip__meta">
             <span className="trip__meta-item"><MapPin size={16} aria-hidden="true" /> {itinerary.destination}</span>
@@ -334,7 +334,7 @@ export default function TripView({
             <button
               type="button"
               className="fab"
-              aria-label={`Add a saved place to Day ${current.day}`}
+              aria-label={`Add a Favorite to Day ${current.day}`}
               disabled={!canAdd}
               onClick={() => setSheet({ placeId: null })}
               style={!canAdd ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
@@ -342,7 +342,7 @@ export default function TripView({
               <Plus size={26} aria-hidden="true" />
             </button>
             <span className="muted" style={{ fontSize: 14, textAlign: 'center' }}>
-              {canAdd ? 'Pick from your saved places' : 'Save places in Discover to add them here'}
+              {canAdd ? 'Pick from your Favorites' : 'Add Favorites in Discover to use them here'}
             </span>
           </section>
         )}
@@ -351,7 +351,7 @@ export default function TripView({
       </div>
 
       {/* Desktop side panel */}
-      <aside className="trip__aside" aria-label="Trip summary">
+      <aside className="trip__aside" aria-label="Plan summary">
         <section className="card card--pad summary">
           <div className="summary__head">
             <h2 className="section-title" style={{ fontSize: 18 }}>Budget</h2>
@@ -411,7 +411,7 @@ export default function TripView({
             <Pencil size={18} aria-hidden="true" />
           </button>
           <button type="button" className="btn btn--primary btn--lg" onClick={onSave} disabled={busy}>
-            <Heart size={18} aria-hidden="true" /> Save to Trips
+            <Heart size={18} aria-hidden="true" /> Save to History
           </button>
         </div>
       )}

@@ -51,7 +51,8 @@ describe('a failure that can be retried', () => {
     const calls = api({ ...BASE, 'POST /itineraries/generate': [[503, UNAVAILABLE], [200, PLAN]] });
     renderAt('/plan');
 
-    fireEvent.click(await screen.findByRole('button', { name: /plan my day/i }));
+    fireEvent.click(await screen.findByRole('radio', { name: /moderate/i }));
+    fireEvent.click(screen.getByRole('button', { name: /plan my day/i }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(UNAVAILABLE.message);
     expect(screen.queryByText(/demo/i)).toBeNull();
@@ -70,7 +71,8 @@ describe('a failure that can be retried', () => {
     });
     renderAt('/discover');
 
-    fireEvent.submit(await screen.findByRole('search'));
+    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'cafes' } });
+    fireEvent.submit(screen.getByRole('search'));
     expect((await screen.findByRole('alert')).textContent).toContain(message);
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -85,7 +87,8 @@ describe('a failure that can be retried', () => {
       return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     }));
     renderAt('/plan');
-    fireEvent.click(await screen.findByRole('button', { name: /plan my day/i }));
+    fireEvent.click(await screen.findByRole('radio', { name: /moderate/i }));
+    fireEvent.click(screen.getByRole('button', { name: /plan my day/i }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/couldn't reach the server/i);
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });

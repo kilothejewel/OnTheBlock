@@ -4,12 +4,12 @@ import { BottomNav, Footer, TopBar } from '../components/AppShell';
 import { useLibrary, useSession, useToast } from '../state/contexts';
 import { useCityControl } from '../state/useCityControl';
 
-// The tab a path belongs to: /trips/12 is the Trips tab.
+// The tab a path belongs to: /history/12 is the History tab.
 function tabOf(pathname) {
   return pathname.split('/')[1] || 'discover';
 }
 
-// Account screens (Trips, Saved): signed-out visitors log in first, then come back.
+// Account screens (History, Favorites): signed-out visitors log in first, then come back.
 export function RequireAuth() {
   const { signedIn } = useSession();
   const location = useLocation();

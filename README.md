@@ -14,7 +14,7 @@
 <p align="center"><img src="docs/screenshot.png" width="800" alt="On the Block planning a night out in Cape Town"></p>
 -->
 
-On the Block is a planner for a day or night out in South Africa. Tell it what you're after ("a hike, then sundowners and a jol, under R1,000") and it builds a Plan: a short run of real Stops near each other, on the city's clock, with costs in rands. Save the places you like and keep your Plans in Trips.
+On the Block is a planner for a day or night out in South Africa. Tell it what you're after ("a hike, then sundowners and a jol, under R1,000") and it builds a Plan: a short run of real Stops near each other, on the city's clock, with costs in rands. Save the places you like as Favorites and find your past Plans in History.
 
 Cape Town comes first, then Johannesburg, Durban, Pretoria and Stellenbosch ([ADR 0005](docs/adr/0005-south-africa-first.md)). Miami, London and Tokyo are available as beta. The chat planner is being built now; the [roadmap](docs/roadmap.md) shows where it stands, and today's site still uses the original form planner.
 
@@ -33,7 +33,33 @@ Open http://localhost:5273. Full setup, including real data and tests, is in [CO
 
 ## Stack
 
-A **FastAPI** + SQLAlchemy API (Postgres, or SQLite locally) behind a **Vite + React** site, using the **Google Places API (New)** for places and photos. v2 runs on free tiers only: free-tier LLMs (Gemini, then Groq) behind a quota guard and open data for the places catalogue ([ADR 0007](docs/adr/0007-data-sources-and-licences.md)); the original form planner still uses OpenAI until it's retired. Deployed on Render, Neon and Netlify, with GitHub Actions CI on every pull request.
+| Layer | Tools |
+| --- | --- |
+| API | **FastAPI**, Pydantic 2, SQLAlchemy 2.1, Alembic, httpx, slowapi, Sentry |
+| Chat | Server-Sent Events from FastAPI; the web reads the stream with `fetch` |
+| Data | **Postgres on Neon** (SQLite locally); pgvector and full-text search for the guide library |
+| LLMs | Free tiers only: Gemini, then Groq, then a rules fallback, behind one client and a quota guard |
+| Places | Open data (Overture Maps, Foursquare OS Places) built by a GitHub Action; Google Places API (New) only for IDs and a live check of the final Stops ([ADR 0007](docs/adr/0007-data-sources-and-licences.md)) |
+| Guides and weather | Wikivoyage, Wikipedia, Open-Meteo |
+| Photos | Cloudinary (planned, for profiles and Discover) |
+| Web | **Vite + React 19**, React Router, lucide-react, types generated from the API's OpenAPI schema |
+| Tests and CI | pytest, Vitest, GitHub Actions on every pull request |
+| Hosting | Render (API), Netlify (web), Neon (data), all on free plans |
+| Mobile (later) | Expo React Native on the same API |
+
+The original form planner still uses OpenAI until it's retired (#118).
+
+## Where it's going
+
+1. **Quick fixes:** empty search and Plan fields, one city chip in the top bar, Trips → History and Saved → Favorites.
+2. **The chat planner (the demo):** guided questions with tap-to-answer chips, a Plan of real, open places in budget, a review step ("Happy with this plan?"), changes by chat, and answers to questions about the places, with an honest fallback when it can't answer.
+3. **History and Favorites** on the new chat and catalogue data.
+4. **Admin portal** at `/admin`: dashboard, places, trending, cities, moderation.
+5. **Profile and experiences:** share photos and a 3-point rating (Loved it · It was okay · Not for me), private or public.
+6. **Discover feed:** a photo grid of places per city, with questions and replies.
+7. **Cape Town beta**, then the mobile app.
+
+Details in the [roadmap](docs/roadmap.md).
 
 ## Docs
 
