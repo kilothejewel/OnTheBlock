@@ -148,6 +148,23 @@ class AnswerEvent(_Event):
     links: List[LinkOut] = []  # the place's website, phone, Maps: for what we can't answer
 
 
+class ActionOut(BaseModel):
+    kind: Literal["website", "call", "maps", "ask_else", "retry", "plan"]
+    label: str
+    url: Optional[str] = None
+
+
+class FallbackEvent(_Event):
+    """The fallback ladder (#170): 2 partial, 3 can't say, 4 off-topic, 5 emergency, 6 system trouble."""
+
+    type: Literal["fallback"] = "fallback"
+    level: int = Field(ge=2, le=6)
+    text: str
+    place: Optional[str] = None
+    actions: List[ActionOut] = []
+    sources: List[AnswerSource] = []  # for a partial answer: what the known part rests on
+
+
 class ErrorEvent(_Event):
     type: Literal["error"] = "error"
     code: str
@@ -155,7 +172,8 @@ class ErrorEvent(_Event):
     retryable: bool = False
 
 
-ChatEvent = Union[StatusEvent, BriefEvent, MessageEvent, StopEvent, PlanChangeEvent, PlanDoneEvent, AnswerEvent, ErrorEvent]
+ChatEvent = Union[StatusEvent, BriefEvent, MessageEvent, StopEvent, PlanChangeEvent, PlanDoneEvent, AnswerEvent, FallbackEvent,
+                  ErrorEvent]
 
 
 class RevertIn(BaseModel):

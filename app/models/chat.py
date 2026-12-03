@@ -37,7 +37,7 @@ class ChatMessage(Base):
     chat_id = Column(String(36), ForeignKey("chats.id", ondelete="CASCADE"), nullable=False, index=True)
     role = Column(String(10), nullable=False)  # "user" or "assistant"
     content = Column(Text, nullable=False)  # at most 2,000 characters (schemas/chat.py)
-    kind = Column(String(12), nullable=False, default="text", server_default="text")  # "text" or "answer" (#169)
+    kind = Column(String(12), nullable=False, default="text", server_default="text")  # "text", "answer" (#169), "fallback" (#170)
     meta = Column(JSON, nullable=True)  # for answers: evidence ids and source labels; never live Google fields
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
@@ -77,3 +77,18 @@ class PlanVersion(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     chat = relationship("Chat", back_populates="plan_versions")
+
+
+class UnansweredQuestion(Base):
+    """A question we couldn't fully answer (#170): for the admin portal. Redacted text, no user details."""
+
+    __tablename__ = "unanswered_questions"
+
+    id = Column(Integer, primary_key=True)
+    chat_id = Column(String(36), ForeignKey("chats.id", ondelete="CASCADE"), nullable=False, index=True)
+    place_id = Column(Integer, nullable=True)  # places.id when it's about a catalogue place
+    place_name = Column(String(300), nullable=True)
+    question = Column(String(300), nullable=False)  # after redaction
+    reason = Column(String(40), nullable=False)  # partial, no_evidence, rejected, system_trouble
+    level = Column(Integer, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

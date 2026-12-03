@@ -29,13 +29,14 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import get_actor
-from app.models.chat import BriefVersion, Chat, ChatMessage, PlanVersion
+from app.models.chat import BriefVersion, Chat, ChatMessage, PlanVersion, UnansweredQuestion
 from app.models.place import Place
 from app.models.user import User
 from app.schemas.brief import Brief, readable_errors, today_in
 from app.schemas.chat import ChatOut, PlanVersionOut, StoredStop
 from app.schemas.chat_events import (
-    AnswerEvent, BriefEvent, ChatCreate, ChatEventStream, ChipOut, ErrorEvent, MessageEvent, MessageIn, RevertIn, StatusEvent,
+    AnswerEvent, BriefEvent, ChatCreate, ChatEventStream, ChipOut, ErrorEvent, FallbackEvent, MessageEvent, MessageIn, RevertIn,
+    StatusEvent,
 )
 from app.schemas.llm import Turn
 from app.services.answer import PlaceInPlan, evidence_for, links_for, resolve_place
@@ -46,6 +47,7 @@ from app.services.llm import request_country
 from app.services.places import places_service
 from app.services.plan_quota import give_back_plan, take_plan
 from app.services.costs import Cost
+from app.services.fallback import as_meta, emergency, loggable, off_topic
 from app.services.planner import NoPlaces, demo_pool, make_plan
 from app.services.refine import CantChange, refine, revert
 from app.services.retrieval import LiveChecks, PlaceCandidate
@@ -182,6 +184,11 @@ class _Turn:
         elif step.kind == "answer":
             await self.answer(step, brief, versions)
             await self.message(step.reminder)
+        elif step.kind == "emergency":
+            await self.fallback(emergency())  # fixed words, never an LLM's (#170 level 5)
+        elif step.kind == "redirect":
+            await self.fallback(off_topic())
+            await self.message(step.reminder)
         else:
             for line in step.assumptions:
                 await self.message(line)
@@ -298,12 +305,25 @@ class _Turn:
             links=links_for(item, live, maps), brief=brief, country=request_country(dict(self.request.headers)), pool=self.pool,
         )
         sources = [{"label": e.label, "url": e.url} for e in answered.evidence]
-        self.db.add(ChatMessage(chat_id=self.chat.id, role="assistant", content=answered.text[:2000], kind="answer", meta={
-            "place": item.name, "answerable": answered.answerable, "evidence_ids": [e.id for e in answered.evidence],
-            "sources": sources, "live": live is not None, "rejected": answered.rejected,
-        }))
-        await self.emit(AnswerEvent(demo=self.demo, text=answered.text, place=item.name, answerable=answered.answerable,
+        meta = {"place": item.name, "answerable": answered.answerable, "evidence_ids": [e.id for e in answered.evidence],
+                "sources": sources, "live": live is not None, "rejected": answered.rejected}
+        if answered.fallback is not None:
+            self.db.add(UnansweredQuestion(
+                chat_id=self.chat.id, place_id=item.place.place_id if item.place and item.place.place_id > 0 else None,
+                place_name=item.name, question=loggable(step.question or ""), reason=answered.fallback.reason,
+                level=answered.fallback.level))
+            await self.fallback(answered.fallback, place=item.name, sources=sources, extra=meta)
+            return
+        self.db.add(ChatMessage(chat_id=self.chat.id, role="assistant", content=answered.text[:2000], kind="answer", meta=meta))
+        await self.emit(AnswerEvent(demo=self.demo, text=answered.text, place=item.name, answerable=True,
                                     sources=sources, links=answered.links))
+
+    async def fallback(self, fb, place: Optional[str] = None, sources=(), extra: Optional[dict] = None) -> None:
+        """A rung of the fallback ladder (#170), stored as a "fallback" message with its level and actions."""
+        self.db.add(ChatMessage(chat_id=self.chat.id, role="assistant", content=fb.text[:2000], kind="fallback",
+                                meta={**(extra or {}), **as_meta(fb, place)}))
+        await self.emit(FallbackEvent(demo=self.demo, level=fb.level, text=fb.text, place=place,
+                                      actions=fb.actions, sources=list(sources)))
 
     async def error(self, code: str, text: str, retryable: bool = False) -> None:
         self._say(text)
