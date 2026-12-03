@@ -117,3 +117,23 @@ class ComposeResult(BaseModel):
 
     def by_slot(self) -> Dict[str, ComposedStop]:
         return {stop.slot_id: stop for stop in self.stops}
+
+
+class Evidence(BaseModel):
+    """One fact we hold about a place, with where it's from (#169). The model may only answer from these."""
+
+    id: str = Field(pattern=r"^e\d+$")
+    topic: Literal["about", "hours", "cost", "area", "rating", "contact", "guide"]
+    label: str  # the source, shown to the user: "Our places list", "Google Maps (today)", "Cost estimate", ...
+    text: str = Field(max_length=800)
+    url: Optional[str] = None
+
+
+class AnswerResult(BaseModel):
+    """The Answer step (#169): an answer resting on cited evidence, or an honest "can't know"."""
+
+    answer: str = Field(max_length=600)
+    evidence_ids: List[str] = Field(default_factory=list)
+    answerable: bool
+    confidence: Literal["high", "medium", "low"] = "medium"
+    meta: LLMMeta

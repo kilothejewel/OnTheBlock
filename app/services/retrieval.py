@@ -48,7 +48,8 @@ KIND_INTERESTS: Dict[str, Tuple[str, ...]] = {
 LIVE_FIELD_MASK = ",".join([
     "id", "displayName", "location", "businessStatus", "rating", "userRatingCount",
     "regularOpeningHours", "utcOffsetMinutes", "priceLevel", "priceRange",
-])  # all Enterprise SKU: the price fields cost nothing extra
+    "websiteUri", "nationalPhoneNumber", "googleMapsUri",
+])  # all Enterprise SKU: the price and contact fields cost nothing extra
 LIVE_RESOURCE = "google.details_enterprise"
 NAME_MATCH_MIN = 0.6
 LOCATION_MATCH_MAX_M = 150
@@ -185,6 +186,9 @@ class LiveDetails:
     utc_offset_minutes: Optional[int] = None
     price_level: Optional[str] = None
     price_range: Optional[Dict[str, Any]] = None
+    website: Optional[str] = None
+    phone: Optional[str] = None
+    maps_url: Optional[str] = None
 
     @property
     def usable(self) -> bool:
@@ -250,6 +254,9 @@ class LiveChecks:
             utc_offset_minutes=data.get("utcOffsetMinutes"),
             price_level=data.get("priceLevel"),
             price_range=data.get("priceRange"),
+            website=data.get("websiteUri"),
+            phone=data.get("nationalPhoneNumber"),
+            maps_url=data.get("googleMapsUri"),
         )
         return self._verify(candidate, live)
 

@@ -16,7 +16,8 @@ keep-alive comment every 10 s; if the client goes away, the work stops.
 
 import asyncio
 import logging
-from typing import Any, AsyncIterator, Dict, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
@@ -24,25 +25,30 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.cities import CITIES
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import get_actor
 from app.models.chat import BriefVersion, Chat, ChatMessage, PlanVersion
+from app.models.place import Place
 from app.models.user import User
-from app.schemas.brief import Brief, readable_errors
-from app.schemas.chat import ChatOut, PlanVersionOut
+from app.schemas.brief import Brief, readable_errors, today_in
+from app.schemas.chat import ChatOut, PlanVersionOut, StoredStop
 from app.schemas.chat_events import (
     AnswerEvent, BriefEvent, ChatCreate, ChatEventStream, ChipOut, ErrorEvent, MessageEvent, MessageIn, RevertIn, StatusEvent,
 )
 from app.schemas.llm import Turn
+from app.services.answer import PlaceInPlan, evidence_for, links_for, resolve_place
+from app.services.answer import answer as answer_question
 from app.services.conversation import ChipAnswer, ReviewAction, Typed, after_plan, merge, missing, next_step
 from app.services.guests import take_guest_plan
 from app.services.llm import request_country
 from app.services.places import places_service
 from app.services.plan_quota import give_back_plan, take_plan
-from app.services.planner import NoPlaces, make_plan
+from app.services.costs import Cost
+from app.services.planner import NoPlaces, demo_pool, make_plan
 from app.services.refine import CantChange, refine, revert
-from app.services.retrieval import LiveChecks
+from app.services.retrieval import LiveChecks, PlaceCandidate
 
 log = logging.getLogger(__name__)
 
@@ -51,7 +57,8 @@ router = APIRouter(prefix="/chats", tags=["chats"])
 HEARTBEAT_SECONDS = 10
 HISTORY_TURNS = 12
 
-NOT_YET = "I can't answer questions about places just yet. That's coming soon."
+NO_PLAN_YET = "Once we've made your plan, ask me anything about its places."
+CITY_QUESTIONS = "For now I can answer questions about those places."
 NO_PLACES = "I couldn't find enough places for that in {city} right now. Try other interests or another area."
 BUSY = "Something went wrong on our side. Please try again."
 
@@ -173,8 +180,7 @@ class _Turn:
         elif step.kind == "change":
             await self.change(step.change, brief, brief_row, versions[0])
         elif step.kind == "answer":
-            await self.emit(AnswerEvent(demo=self.demo, text=NOT_YET))
-            self._say(NOT_YET)
+            await self.answer(step, brief, versions)
             await self.message(step.reminder)
         else:
             for line in step.assumptions:
@@ -244,6 +250,60 @@ class _Turn:
         review = after_plan(chat.state)
         chat.state = review.state
         await self.message(review.say, review.chips)
+
+    def _plan_places(self, brief: Brief, version: PlanVersion) -> List[PlaceInPlan]:
+        pool = {p.name: p for p in demo_pool(brief)} if self.demo else {}
+        out = []
+        for i, raw in enumerate(version.data.get("stops", [])):
+            stop = StoredStop.model_validate(raw)
+            row = self.db.get(Place, stop.catalogue_place_id) if stop.catalogue_place_id else None
+            place = PlaceCandidate.of(row) if row else pool.get(stop.title)
+            cost = Cost(stop.cost_min, stop.cost_max, stop.cost_basis or "unknown")
+            out.append(PlaceInPlan(index=i, name=place.name if place else stop.title, place=place, cost=cost,
+                                   slot_kind=stop.slot_kind, start_time=stop.start_time))
+        return out
+
+    def _live_allowed(self) -> bool:
+        cap = settings.ANSWER_LIVE_CHECKS_PER_CHAT_GUEST if self.actor.is_guest else settings.ANSWER_LIVE_CHECKS_PER_CHAT_USER
+        used = sum(1 for m in self.db.query(ChatMessage).filter_by(chat_id=self.chat.id, kind="answer").all()
+                   if (m.meta or {}).get("live"))
+        return used < cap
+
+    async def answer(self, step, brief_data: Dict[str, Any], versions: List[PlanVersion]) -> None:
+        """A question about a place in the Plan (#169): from the evidence we hold, checked, or an honest "don't know"."""
+        if not versions:
+            await self.message(NO_PLAN_YET)
+            return
+        try:
+            brief = Brief.model_validate(brief_data)
+        except ValidationError:  # an older or partial Brief: answers only need the city
+            brief = Brief.model_validate({"city": self.chat.city, "date": today_in(self.chat.city)})
+        stops = self._plan_places(brief, versions[0])
+        item = resolve_place(stops, step.place_ref, step.question or "")
+        if item is None:
+            names = ", ".join(s.name for s in stops)
+            await self.message(f"Which place do you mean? Your plan has {names}. {CITY_QUESTIONS}" if stops else NO_PLAN_YET)
+            return
+
+        live = None
+        if not self.demo and item.place is not None and item.place.google_place_id and self._live_allowed():
+            live = await LiveChecks(self.db, pool=self.pool, limit=1).check(item.place)
+        city = CITIES[brief.city]
+        maps = (live.maps_url if live is not None and live.confirmed else None) or (
+            f"https://www.google.com/maps/search/?api=1&query={quote(item.name + ', ' + city.name)}"
+            + (f"&query_place_id={item.place.google_place_id}" if item.place and item.place.google_place_id else ""))
+        evidence = evidence_for(item, brief, live)
+        answered = await answer_question(
+            step.question or "", item, evidence, other_names=[s.name for s in stops if s.index != item.index],
+            links=links_for(item, live, maps), brief=brief, country=request_country(dict(self.request.headers)), pool=self.pool,
+        )
+        sources = [{"label": e.label, "url": e.url} for e in answered.evidence]
+        self.db.add(ChatMessage(chat_id=self.chat.id, role="assistant", content=answered.text[:2000], kind="answer", meta={
+            "place": item.name, "answerable": answered.answerable, "evidence_ids": [e.id for e in answered.evidence],
+            "sources": sources, "live": live is not None, "rejected": answered.rejected,
+        }))
+        await self.emit(AnswerEvent(demo=self.demo, text=answered.text, place=item.name, answerable=answered.answerable,
+                                    sources=sources, links=answered.links))
 
     async def error(self, code: str, text: str, retryable: bool = False) -> None:
         self._say(text)

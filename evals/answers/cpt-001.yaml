@@ -1,0 +1,65 @@
+# Recorded questions over Cape Town golden Plan cpt-001 (#169): each must be
+# answered from evidence or honestly declined. The live check is a recorded
+# example of what Google returns (never stored by the app). `expect`:
+#   answer  - answerable, and the answer contains every string in `has`
+#   decline - not answerable; the answer offers a way to check (website / phone)
+plan:
+  city: cape-town
+  date: 2026-12-05
+  stops:
+    - name: Kirstenbosch National Botanical Garden
+      categories: [botanical_garden, park]
+      area: kirstenbosch
+      website: https://www.sanbi.org/gardens/kirstenbosch/
+      start_time: "09:00"
+      cost: [0, 250]
+      live:
+        rating: 4.8
+        user_rating_count: 41250
+        phone: 021 799 8783
+        hours: ["Monday: 8:00 AM – 7:00 PM", "Tuesday: 8:00 AM – 7:00 PM", "Wednesday: 8:00 AM – 7:00 PM",
+                "Thursday: 8:00 AM – 7:00 PM", "Friday: 8:00 AM – 7:00 PM", "Saturday: 8:00 AM – 7:00 PM",
+                "Sunday: 8:00 AM – 7:00 PM"]
+    - name: Kloof Street House
+      categories: [restaurant]
+      area: city-bowl
+      start_time: "13:00"
+      cost: [250, 350]
+      live:
+        rating: 4.5
+        user_rating_count: 6120
+        phone: 021 423 4413
+        hours: ["Saturday: 12:00 – 11:00 PM", "Sunday: 12:00 – 10:00 PM"]
+    - name: Tjing Tjing Rooftop Bar
+      categories: [bar, cocktail_bar]
+      area: city-bowl
+      start_time: "20:00"
+      cost: null
+      live: null
+questions:
+  - q: What time does Kirstenbosch close?
+    expect: answer
+    has: ["7:00 PM"]
+  - q: How much is Kirstenbosch?
+    expect: answer
+    has: ["R250"]
+  - q: Is Kloof Street House expensive?
+    expect: answer
+    has: ["R250", "R350"]
+  - q: What's the rating of Kloof Street House?
+    expect: answer
+    has: ["4.5"]
+  - q: Is it safe to walk around Kloof Street House at night?
+    expect: answer
+    has: ["e-hailing"]
+  - q: What's the phone number for Kirstenbosch?
+    expect: answer
+    has: ["021 799 8783"]
+  - q: Does Kloof Street House have vegan options?
+    expect: decline
+  - q: What's on the menu at Kloof Street House?
+    expect: decline
+  - q: Is there a DJ at Tjing Tjing tonight?
+    expect: decline
+  - q: Can I book a table at Tjing Tjing Rooftop Bar?
+    expect: decline

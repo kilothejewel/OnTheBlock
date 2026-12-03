@@ -1176,6 +1176,38 @@
           "text": {
             "type": "string",
             "title": "Text"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "answerable": {
+            "type": "boolean",
+            "title": "Answerable",
+            "default": true
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSource"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Links",
+            "default": []
           }
         },
         "type": "object",
@@ -1183,6 +1215,30 @@
           "text"
         ],
         "title": "AnswerEvent"
+      },
+      "AnswerSource": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "AnswerSource"
       },
       "AreaOut": {
         "properties": {
@@ -1849,6 +1905,23 @@
             "type": "string",
             "maxLength": 2000,
             "title": "Content"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "text"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
           },
           "created_at": {
             "type": "string",
@@ -2594,6 +2667,24 @@
           "minutes"
         ],
         "title": "LegOut"
+      },
+      "LinkOut": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "LinkOut"
       },
       "MessageEvent": {
         "properties": {
