@@ -1,5 +1,8 @@
 # Curated costs for Cape Town, in rands per person, for the cost model (#96)
-# and transport legs (#97). DRAFT: being filled in and checked by Cameron (#95).
+# and transport legs (#97). Partly filled 2026-12-04 from official sites; still to be
+# checked by someone who lives in Cape Town (#95).
+#
+# Fees use the SA-resident adult rate where a place has two; the other rates are in `notes`.
 #
 # Rules for every row:
 # - A number is only written once it has `source_url` and `checked_on`
@@ -26,54 +29,54 @@ fees:
     name: Kirstenbosch National Botanical Garden, adult (international and SA resident rates differ)
     match_names: ["Kirstenbosch"]
     area: kirstenbosch
-    value: null
-    todo: "TODO(cameron): adult and SA-resident entry; SANBI's site lists no current tariff, check at the gate or the Kirstenbosch app"
-    source_url: https://www.sanbi.org/gardens/kirstenbosch/
-    checked_on: null
+    value: 110
+    notes: "SA resident adult (18+) with ID; SADC R110, other African nationals R150, international R270; ages 6-17 R40, under 6 free; SA residents over 60 free on Tuesdays. SANBI 2026-2027 rates; card only."
+    source_url: https://www.sanbi.org/gardens/kirstenboch/visitor-information/information/
+    checked_on: 2026-12-04
   - key: cape-point
     name: Table Mountain National Park, Cape of Good Hope (Cape Point) conservation fee, adult
     match_names: ["Cape Point", "Cape of Good Hope"]
-    value: null
-    todo: "TODO(cameron): SA resident and international adult fee from SANParks' Table Mountain tariffs (the old tariffs URL is a 404)"
-    source_url: https://www.sanparks.org/parks/table-mountain
-    checked_on: null
+    value: 115
+    notes: "SA citizen/resident adult (12+) daily conservation fee; SADC R242, international R592; ages 2-11 R57. Rates 1 Nov 2026 to 31 Oct 2027; card only at the gate."
+    source_url: https://www.sanparks.org/parks/table-mountain/rates-entry-fees
+    checked_on: 2026-12-04
   - key: boulders-beach
     name: Boulders Beach penguins (Table Mountain National Park), adult
     match_names: ["Boulders Beach", "Boulders Penguin"]
-    value: null
-    todo: "TODO(cameron): SANParks conservation fee for Boulders"
-    source_url: https://www.sanparks.org/parks/table-mountain
-    checked_on: null
+    value: 57
+    notes: "SA citizen/resident adult (12+) daily conservation fee; SADC R118, international R282; ages 2-11 R27. Rates 1 Nov 2026 to 31 Oct 2027; card only at the gate."
+    source_url: https://www.sanparks.org/parks/table-mountain/rates-entry-fees
+    checked_on: 2026-12-04
   - key: two-oceans-aquarium
     name: Two Oceans Aquarium, adult
     match_names: ["Two Oceans Aquarium"]
     area: va-waterfront
     value: null
-    todo: "TODO(cameron): adult price from the official ticket shop (prices only show inside the booking flow)"
+    todo: "TODO(cameron): adult price from the official ticket shop (prices only show inside the booking flow; no dated official price found 2026-12-04)"
     source_url: https://shop.aquarium.co.za/
     checked_on: null
   - key: zeitz-mocaa
     name: Zeitz MOCAA, adult (note any free or SA-resident days)
     match_names: ["Zeitz MOCAA", "Zeitz Museum"]
     area: va-waterfront
-    value: null
-    todo: "TODO(cameron): adult entry and any free day for SA residents"
-    source_url: https://zeitzmocaa.museum/
-    checked_on: null
+    value: 199
+    notes: "SA/African citizen rate bought on site with ID; general admission R350 online (Webtickets) from 1 Sep 2026. Free for African citizens on Wednesdays (arrive 10:00-13:00) and for under-18s."
+    source_url: https://zeitzmocaa.museum/plan-your-visit/
+    checked_on: 2026-12-04
   - key: robben-island
     name: Robben Island Museum tour, adult
     match_names: ["Robben Island"]
     value: null
-    todo: "TODO(cameron): adult tour price (ferry included)"
+    todo: "TODO(cameron): adult tour price (ferry included); only tour resellers and undated guides found 2026-12-04, none official"
     source_url: https://www.robben-island.org.za/
     checked_on: null
   - key: iziko-museums
-    name: Iziko museums (South African Museum, Slave Lodge, Castle of Good Hope), adult
-    match_names: ["Iziko", "South African Museum", "Slave Lodge", "Castle of Good Hope"]
-    value: null
-    todo: "TODO(cameron): adult entry per museum, and Iziko's free days"
-    source_url: https://www.iziko.org.za/
-    checked_on: null
+    name: Iziko museums (South African Museum, Slave Lodge, National Gallery, Bo-Kaap), local adult
+    match_names: ["Iziko", "South African Museum", "Slave Lodge", "South African National Gallery", "Bo-Kaap Museum"]
+    value: 60
+    notes: "Local adult fee with ID; ages 5-17 R40; SA pensioners and students R40 and free on Fridays; free on commemorative days. Castle of Good Hope and Groot Constantia set their own fees, so they are not matched here."
+    source_url: https://www.iziko.org.za/izikonew/visit/
+    checked_on: 2026-12-04
   - key: wine-tasting-constantia
     name: Wine tasting at a Constantia farm (e.g. Groot Constantia), standard tasting
     match_names: ["Groot Constantia"]
@@ -149,11 +152,11 @@ e_hailing:
 
 # Parking for own-car Plans, per Area (slugs from app/data/areas/cape-town.yaml).
 parking:
-  todo: "TODO(cameron): typical cost for a few hours, per Area"
-  source_url: null
-  checked_on: null
+  todo: "TODO(cameron): the rest. City Bowl: City kerbside R4.80 per 15 min (2026/27 tariff book, weekdays 08-17 and Sat 08-13, free after hours and Sundays) is a second source this one-source section can't hold yet; Camps Bay, Kirstenbosch, Constantia unknown"
+  source_url: https://www.waterfront.co.za/map/
+  checked_on: 2026-12-04
   city-bowl: null
-  va-waterfront: null
+  va-waterfront: [25, 30]  # standard parkades, 2-4 hours; Clocktower/Silo and Battery free on weekends
   camps-bay: null
   kirstenbosch: null
   constantia: null
