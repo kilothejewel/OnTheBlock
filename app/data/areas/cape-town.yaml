@@ -53,7 +53,7 @@ areas:
     centre: {lat: -33.9172, lng: 18.3922}
     radius_m: 1200
     walk_friendly: true
-    night_safe: false
+    night_safe: true  # night_safe per Cameron (local), 4 Dec 2026: the promenade, for short walks.
     aliases: ["Seapoint", "the promenade", "Mouille Point"]
     notes: "The promenade is a classic walk or run; Main Road for food."
     reviewed: false
@@ -62,7 +62,7 @@ areas:
     centre: {lat: -33.9548, lng: 18.3819}
     radius_m: 1000
     walk_friendly: true
-    night_safe: false
+    night_safe: true  # night_safe per Cameron (local), 4 Dec 2026: the beachfront strip, for short walks.
     aliases: ["Campsbay", "Clifton"]
     notes: "Beach and sunset strip; busy in summer, parking is tight."
     reviewed: false

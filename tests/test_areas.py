@@ -26,9 +26,10 @@ def test_every_area_is_a_draft_until_a_local_reviews_it():
     assert all(not a.reviewed for city in CITIES for a in areas_for(city))
 
 
-def test_night_safe_is_never_assumed_in_south_africa_except_the_waterfront():
+def test_night_safe_in_south_africa_is_only_what_a_local_confirmed():
     night_safe = {a.slug for c in CITIES.values() if c.is_south_african for a in areas_for(c.slug) if a.night_safe}
-    assert night_safe == {"va-waterfront"}
+    # va-waterfront from the draft; sea-point and camps-bay confirmed by Cameron (#35)
+    assert night_safe == {"va-waterfront", "sea-point", "camps-bay"}
 
 
 @pytest.mark.parametrize("text, slug", [
