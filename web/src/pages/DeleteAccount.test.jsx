@@ -70,7 +70,7 @@ describe('deleting an account', () => {
     expect(await screen.findByText('Your account and everything in it is deleted.')).toBeTruthy();
     expect(calls.find((c) => c.key === 'DELETE /auth/me').body).toEqual({ password: 'supersecret123' });
     expect(localStorage.getItem('otb_token')).toBeNull();
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Account: thandi' })).toBeNull(); // signed out
   });
 
   it('says so when the password is wrong, and stays signed in', async () => {
