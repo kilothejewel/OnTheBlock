@@ -3,7 +3,8 @@ import { loadStoredSession } from './lib/session';
 import { AppProviders } from './state/providers';
 import AuthPage from './pages/AuthPage';
 import Layout, { RequireAuth } from './pages/Layout';
-import { DiscoverPage, NotFoundPage, SavedPage, TripPage, TripsPage } from './pages/Pages';
+import { DiscoverPage, NotFoundPage, SavedPage, TripPage } from './pages/Pages';
+import { ChatHistoryPage, HistoryPage } from './pages/HistoryPage';
 import ChatPage from './chat/ChatPage';
 import DeleteAccountPage from './pages/DeleteAccountPage';
 
@@ -37,8 +38,10 @@ export function AppRoutes() {
         <Route path="plan/:city" element={<ChatPage />} />
         <Route path="chat" element={<OldChatLink />} />
         <Route path="chat/:city" element={<OldChatLink />} />
+        {/* History lists guests' chats too (#174); a saved Plan (/history/:id) is an account's. */}
+        <Route path="history" element={<HistoryPage />} />
+        <Route path="history/chat/:chatId" element={<ChatHistoryPage />} />
         <Route element={<RequireAuth />}>
-          <Route path="history" element={<TripsPage />} />
           <Route path="history/:id" element={<TripPage />} />
           <Route path="favorites" element={<SavedPage />} />
         </Route>

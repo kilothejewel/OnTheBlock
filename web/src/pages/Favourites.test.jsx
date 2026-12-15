@@ -94,9 +94,9 @@ describe('Favorites', () => {
 
     const capeTown = await screen.findByRole('region', { name: 'Cape Town' });
     expect(within(capeTown).getByRole('heading', { name: 'Truth Coffee Roasting' })).toBeTruthy();
-    expect(within(capeTown).getByText(/^R\s?45 pp$/)).toBeTruthy();
+    expect(within(capeTown).getByText('R45 pp')).toBeTruthy();
     const durbanGroup = screen.getByRole('region', { name: 'Durban' });
-    expect(within(durbanGroup).getByText(/^R\s?60–R\s?120 pp$/)).toBeTruthy();
+    expect(within(durbanGroup).getByText('R60–R120 pp')).toBeTruthy();
   });
 
   it('keeps a private note and Been here', async () => {

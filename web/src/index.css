@@ -1028,3 +1028,16 @@ a.sr-only:focus {
 .favourite-extras__label { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .favourite-extras__note { min-height: 0; padding: 8px 10px; resize: vertical; font-size: 14px; line-height: 20px; }
 .favourite-extras__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* History (#174) */
+.history-banner { margin-bottom: 20px; }
+.link-button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.history-card__tags { margin-top: 4px; gap: 6px; }
+.history-card__stops { font-size: 13px; line-height: 18px; margin: 4px 0 0; overflow-wrap: anywhere; }
+.history-more { display: flex; justify-content: center; margin-top: 20px; }
+.history-back { margin-bottom: 8px; }
+.history-stops { list-style: none; display: flex; flex-direction: column; gap: 12px; margin: 24px 0 0; padding: 0; }
+.history-stop { display: flex; gap: 16px; padding: 16px; }
+.history-stop__time { flex-shrink: 0; min-width: 48px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.history-stop__title { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0 0 4px; }
+.history-noplan { margin-top: 20px; }

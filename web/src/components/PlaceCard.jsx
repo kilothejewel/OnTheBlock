@@ -1,7 +1,8 @@
 import { Heart, MapPin, Navigation, Star } from 'lucide-react';
 import GoogleAttribution from './GoogleAttribution';
 import PlacePhoto from './PlacePhoto';
-import { isGooglePlace, mapsUrl, money, placeCategory, priceLevelLabel, prettyType } from '../lib/places';
+import { isGooglePlace, mapsUrl, placeCategory, priceLevelLabel, prettyType } from '../lib/places';
+import { range } from '../chat/money';
 
 // loadPhoto: false on Discover, whose results come from our own catalogue
 // (#128): a Google photo per card would cost a call each.
@@ -9,9 +10,8 @@ export default function PlaceCard({ place, isSaved, onToggleSave, loadPhoto = tr
   const category = placeCategory(place);
   const types = (place.types || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 3);
   // Our own per-person estimate (#175), else a Demo place's price level.
-  const low = money(place.price_min, place.currency || 'ZAR');
-  const high = money(place.price_max, place.currency || 'ZAR');
-  const price = low ? (low === high ? `${low} pp` : `${low}–${high} pp`) : priceLevelLabel(place.price_level);
+  const estimate = range(place.price_min, place.price_max, place.currency || 'ZAR');
+  const price = estimate ? `${estimate} pp` : priceLevelLabel(place.price_level);
   const fromGoogle = isGooglePlace(place.google_place_id);
   const isDemo = place.demo ?? !fromGoogle;
   // Favorites are keyed on our catalogue place, else the Google or Demo place ID (#30).

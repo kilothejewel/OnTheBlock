@@ -118,8 +118,14 @@ describe('signed-out visitors', () => {
     expect(calls).toEqual(['GET /cities']); // nothing of an account's to load, no guest until needed
   });
 
+  it('see an empty History that points to the planner when they have no chats yet', async () => {
+    const calls = renderAt('/history', SIGNED_OUT);
+    expect(await screen.findByRole('heading', { name: 'No plans yet' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /plan a day/i })).toBeTruthy();
+    expect(calls).not.toContain('POST /auth/guest'); // no guest made just to look
+  });
+
   it.each([
-    ['/history', 'Your plans live here'],
     ['/history/7', 'Your plans live here'],
     ['/favorites', 'Keep the places you love'],
     ['/trips/7', 'Your plans live here'],

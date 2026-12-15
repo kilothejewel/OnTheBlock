@@ -4,7 +4,7 @@ import { MapPinOff } from 'lucide-react';
 import DiscoverView from '../components/DiscoverView';
 import { EmptyState } from '../components/Feedback';
 import TripView from '../components/TripView';
-import { SavedView, TripsView } from '../components/CollectionViews';
+import { SavedView } from '../components/CollectionViews';
 import { useAccountPrompt, useLibrary, usePlanning, useSession } from '../state/contexts';
 import { useRequireSignIn } from '../state/useRequireSignIn';
 import { useCities } from '../lib/cities';
@@ -32,18 +32,6 @@ export function DiscoverPage() {
       places={planning.places}
       savedHotspots={savedHotspots}
       onToggleSave={requireSignIn(toggleSaveHotspot, 'Create a free account to keep places in Favorites.')}
-    />
-  );
-}
-
-export function TripsPage() {
-  const { savedItineraries } = useLibrary();
-  const navigate = useNavigate();
-  return (
-    <TripsView
-      trips={savedItineraries}
-      onOpen={(trip) => navigate(`/history/${trip.id}`)}
-      onPlan={() => navigate('/plan')}
     />
   );
 }
