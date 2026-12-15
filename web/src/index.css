@@ -207,6 +207,8 @@ a.sr-only:focus {
 .btn--ghost { color: var(--text-2); }
 .btn--ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 
+.btn--danger { background: var(--danger); color: #fff; }
+.btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 88%, #000); }
 .btn--danger-ghost { color: var(--danger); }
 .btn--danger-ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--danger); }
 
@@ -482,6 +484,8 @@ a.sr-only:focus {
   text-align: left;
 }
 .menu__item:hover { background: var(--surface-2); }
+.menu__item--danger { color: var(--danger); }
+.footer__link { color: inherit; }
 
 .bottomnav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
@@ -1002,3 +1006,10 @@ a.sr-only:focus {
 .source-chip { padding: 2px 8px; border-radius: var(--radius-full); background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 600; }
 .source-chip a { color: inherit; }
 .chat-hint { margin: 4px 0 0; color: var(--text-2); font-size: 13px; }
+
+/* Delete your account (#61) */
+.delete-account { max-width: 640px; display: flex; flex-direction: column; gap: 12px; }
+.delete-account ul { margin: 0; padding-left: 20px; }
+.delete-account__form { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.delete-account__confirm { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.delete-account__confirm input { width: 18px; height: 18px; }

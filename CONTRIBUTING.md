@@ -83,7 +83,7 @@ Every route that can reach Google or an LLM needs a token; `tests/test_user_limi
 | --- | --- | --- |
 | Public | none | `/health`, `/cities`, `/cities/{slug}/areas`, `/auth/register`, `/auth/login`, `/auth/guest` |
 | Guest or Account | `get_actor` | `/auth/me`, `/places`, `/places/{id}/photo`, `/city-requests` (5 a day), the chat (#100) |
-| Account only | `require_account` | Trips (`/itineraries`), Saved places (`/hotspots`); a Guest gets 401 `account_required` |
+| Account only | `require_account` | Trips (`/itineraries`), Saved places (`/hotspots`), `DELETE /auth/me` (deletes the account and everything that is theirs, #61; asks for the password, 5 a minute); a Guest gets 401 `account_required` |
 | Admin only | `require_admin` | `/admin/status`: today's Plans, quota use and breaker states. An account whose email is in `OTB_ADMIN_EMAILS` (JSON list); anyone else gets 403 |
 
 Capacity (#115): at most `OTB_DAILY_PLAN_CAP` (200) new Plans a UTC day for everyone together; past it a new Plan gets "We're at capacity today" (`at_capacity`, not retryable) and saved Plans still read. Google and each LLM provider have a circuit breaker: `OTB_BREAKER_FAILURES` (5) failures within `OTB_BREAKER_WINDOW_SECONDS` (60) open it for `OTB_BREAKER_COOLDOWN_SECONDS` (60), then one trial call decides. While Google's is open, Stops are unconfirmed; while an LLM's is open, the chain moves to the next provider. Never Demo data.

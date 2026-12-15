@@ -5,6 +5,7 @@ import AuthPage from './pages/AuthPage';
 import Layout, { RequireAuth } from './pages/Layout';
 import { DiscoverPage, NotFoundPage, SavedPage, TripPage, TripsPage } from './pages/Pages';
 import ChatPage from './chat/ChatPage';
+import DeleteAccountPage from './pages/DeleteAccountPage';
 
 // Every screen has a URL. / opens on the planner, and Discover and the planner
 // are open to everyone (no login wall, #126); the account screens (History,
@@ -30,6 +31,7 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/plan" replace />} />
         <Route path="discover" element={<DiscoverPage />} />
+        <Route path="account/delete" element={<DeleteAccountPage />} />
         {/* The chat planner is the Plan tab (#103, #118); each city keeps its own chat. */}
         <Route path="plan" element={<ChatPage />} />
         <Route path="plan/:city" element={<ChatPage />} />

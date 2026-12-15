@@ -103,7 +103,14 @@ export interface paths {
         get: operations["read_current_user_api_v1_auth_me_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Me
+         * @description Delete the account and everything that is theirs (#61): chats, History,
+         *     Favorites and Plan counts. Asks for the password again; a wrong one is a
+         *     403 (not 401, which would sign the web app out). Guests have no account:
+         *     they get 401 account_required, and idle guests are removed after 30 days.
+         */
+        delete: operations["delete_me_api_v1_auth_me_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -487,6 +494,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountDelete
+         * @description Deleting an account (#61) asks for the password again.
+         */
+        AccountDelete: {
+            /** Password */
+            password: string;
+        };
         /** ActionIn */
         ActionIn: {
             /**
@@ -1637,6 +1652,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    delete_me_api_v1_auth_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

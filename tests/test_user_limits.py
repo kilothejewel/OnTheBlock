@@ -196,3 +196,18 @@ def test_trips_and_saved_places_are_for_accounts_only():
     assert len(account_only) >= 6
     for path, dependencies in account_only:
         assert require_account in dependencies, path
+
+
+def test_every_rate_limited_route_can_carry_the_limit_headers():
+    """slowapi adds X-RateLimit-* headers to the route's Response: a route that returns data must take `response`."""
+    import inspect
+
+    from app.main import app
+
+    limited = set(limiter._route_limits)
+    returns_its_own_response = {"app.routers.chats.send_message"}  # a StreamingResponse
+    for route in app.routes:
+        endpoint = getattr(route, "endpoint", None)
+        name = endpoint and f"{endpoint.__module__}.{endpoint.__name__}"
+        if name in limited and name not in returns_its_own_response:
+            assert "response" in inspect.signature(endpoint).parameters, name

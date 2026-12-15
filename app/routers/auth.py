@@ -1,23 +1,26 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.http_client import get_http_client
+from app.core.rate_limit import limiter
 from app.core.security import (
     create_access_token,
     create_guest_token,
     get_actor,
     get_password_hash,
     optional_actor,
+    require_account,
     verify_password,
 )
 from app.models.user import User
-from app.schemas.user import Token, UserCreate, UserLogin, UserResponse
+from app.schemas.user import AccountDelete, Token, UserCreate, UserLogin, UserResponse
 from app.services import guests
+from app.services.accounts import delete_account
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -122,3 +125,17 @@ async def create_guest_session(request: Request, body: Optional[GuestRequest] = 
 def read_current_user(current_user: User = Depends(get_actor)) -> User:
     """Return the signed-in user's profile, or a guest's (no email or username)."""
     return current_user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("5/minute")  # the password check must not become a guessing oracle
+def delete_me(request: Request, response: Response, body: AccountDelete, db: Session = Depends(get_db), account: User = Depends(require_account)) -> None:
+    """
+    Delete the account and everything that is theirs (#61): chats, History,
+    Favorites and Plan counts. Asks for the password again; a wrong one is a
+    403 (not 401, which would sign the web app out). Guests have no account:
+    they get 401 account_required, and idle guests are removed after 30 days.
+    """
+    if not verify_password(body.password, account.hashed_password):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="That password isn't right.")
+    delete_account(db, account)

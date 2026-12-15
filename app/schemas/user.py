@@ -15,6 +15,12 @@ class UserLogin(BaseModel):
     password: str
 
 
+class AccountDelete(BaseModel):
+    """Deleting an account (#61) asks for the password again."""
+
+    password: str = Field(min_length=1, max_length=128)
+
+
 class UserResponse(BaseModel):
     id: int
     username: Optional[str] = None  # empty for a guest
