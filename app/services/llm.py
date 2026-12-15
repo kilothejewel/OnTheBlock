@@ -41,6 +41,7 @@ from app.schemas.llm import (
 from app.schemas.llm import ChangeKind, Intent
 from app.services.intake_rules import parse_budget_zar, rules_understand  # noqa: F401 (parse_budget_zar re-exported)
 from app.services.interests import INTERESTS
+from app.services.breaker import OPEN, breaker
 from app.services.quota import quota as default_quota
 
 log = logging.getLogger(__name__)
@@ -628,6 +629,8 @@ class LLMChain:
             return "no_key"
         if provider.name == "gemini" and gemini_blocked(country, brief):
             return "region"
+        if breaker(f"llm.{provider.name}").state == OPEN:  # down right now (#115): don't spend quota on it
+            return "breaker_open"
         try:
             allowed = self.quota.take(f"llm.{provider.name}.{model}", pool=pool)
         except Exception:  # can't tell if there's allowance left: don't spend it blind
@@ -645,12 +648,20 @@ class LLMChain:
             if reason:
                 fallbacks.append(f"{provider.name}:{reason}")
                 continue
+            guard = None if isinstance(provider, RulesLLMClient) else breaker(f"llm.{provider.name}")
+            if guard is not None and not guard.allow():  # half open, and another call is already trying it
+                fallbacks.append(f"{provider.name}:breaker_open")
+                continue
             try:
                 result = await call(provider)
             except ProviderError as exc:
                 log.warning("llm provider failed", extra={"provider": provider.name, "task": task, "reason": exc.reason})
                 fallbacks.append(f"{provider.name}:{exc.reason}")
+                if guard is not None:
+                    guard.failure()
                 continue
+            if guard is not None:
+                guard.success()
             result.meta.fallbacks = fallbacks
             if fallbacks:
                 log.info("llm fell back", extra={"task": task, "answered_by": provider.name, "fallbacks": fallbacks})

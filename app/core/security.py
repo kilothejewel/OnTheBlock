@@ -134,6 +134,14 @@ async def require_account(actor: User = Depends(get_actor)) -> User:
     return actor
 
 
+async def require_admin(account: User = Depends(require_account)) -> User:
+    """Admins only (#115): an account whose email is in OTB_ADMIN_EMAILS. Anyone else gets 403."""
+    admins = {email.strip().lower() for email in settings.ADMIN_EMAILS if email.strip()}
+    if not account.email or account.email.lower() not in admins:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admins only")
+    return account
+
+
 async def optional_actor(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_optional),
     db: Session = Depends(get_db),

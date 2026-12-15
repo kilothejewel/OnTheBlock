@@ -43,6 +43,7 @@ from app.schemas.llm import Turn
 from app.services.answer import PlaceInPlan, evidence_for, links_for, resolve_place
 from app.services.answer import answer as answer_question
 from app.services.history import save_plan
+from app.services.capacity import AT_CAPACITY, give_back_plan_capacity, take_plan_capacity
 from app.services.chat_limits import refusal, rules_only
 from app.services.conversation import ChipAnswer, ReviewAction, Typed, after_plan, merge, missing, next_step
 from app.services.guests import take_guest_plan
@@ -234,12 +235,17 @@ class _Turn:
             await self.error("brief_invalid", " ".join(readable_errors(exc)) or "That plan needs a bit more detail.")
             return
 
+        if not take_plan_capacity(self.pool):  # everyone's Plans today (#115); a saved Plan can still be read
+            chat.state = back_to
+            await self.error("at_capacity", AT_CAPACITY)
+            return
         quota = take_plan(db, actor)
         allowed = quota.allowed
         if allowed and actor.is_guest and take_guest_plan(self.request.client.host if self.request.client else None):
             give_back_plan(db, actor, quota.day)  # this network's guests have had their Plans today
             allowed = False
         if not allowed:
+            give_back_plan_capacity(self.pool)
             chat.state = back_to
             code = "account_required" if actor.is_guest else "plan_limit"
             text = ("Guests can make a few Plans a day. Create a free account to keep planning." if actor.is_guest
@@ -254,12 +260,14 @@ class _Turn:
                             demo=self.demo, country=request_country(dict(self.request.headers)), pool=self.pool, trace=trace)
         except NoPlaces:
             give_back_plan(db, actor, quota.day)
+            give_back_plan_capacity(self.pool)
             chat.state = back_to if back_to != "planning" else "collecting"
             await self.error("no_places", NO_PLACES.format(city=CITIES[brief.city].name))
             trace.finish(db, "no_places")
             return
         except Exception:
             give_back_plan(db, actor, quota.day)
+            give_back_plan_capacity(self.pool)
             raise
         trace.finish(db, "ok")
         review = after_plan(chat.state)

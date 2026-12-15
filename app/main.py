@@ -9,6 +9,7 @@ from app.core.errors import install_error_handlers
 from app.core.http_client import close_http_client, open_http_client
 from app.core.observability import REQUEST_ID_HEADER, RequestContextMiddleware, configure_error_tracking, configure_logging
 from app.core.rate_limit import limiter, rate_limit_exceeded_handler
+from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
 from app.routers.briefs import router as briefs_router
 from app.routers.chats import router as chats_router
@@ -62,6 +63,7 @@ app.add_middleware(
 app.add_middleware(RequestContextMiddleware)
 
 # Include API Routers
+app.include_router(admin_router, prefix=settings.API_V1_STR)
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(briefs_router, prefix=settings.API_V1_STR)
 app.include_router(chats_router, prefix=settings.API_V1_STR)

@@ -84,6 +84,9 @@ Every route that can reach Google or an LLM needs a token; `tests/test_user_limi
 | Public | none | `/health`, `/cities`, `/cities/{slug}/areas`, `/auth/register`, `/auth/login`, `/auth/guest` |
 | Guest or Account | `get_actor` | `/auth/me`, `/places`, `/places/{id}/photo`, `/city-requests` (5 a day), the chat (#100) |
 | Account only | `require_account` | Trips (`/itineraries`), Saved places (`/hotspots`); a Guest gets 401 `account_required` |
+| Admin only | `require_admin` | `/admin/status`: today's Plans, quota use and breaker states. An account whose email is in `OTB_ADMIN_EMAILS` (JSON list); anyone else gets 403 |
+
+Capacity (#115): at most `OTB_DAILY_PLAN_CAP` (200) new Plans a UTC day for everyone together; past it a new Plan gets "We're at capacity today" (`at_capacity`, not retryable) and saved Plans still read. Google and each LLM provider have a circuit breaker: `OTB_BREAKER_FAILURES` (5) failures within `OTB_BREAKER_WINDOW_SECONDS` (60) open it for `OTB_BREAKER_COOLDOWN_SECONDS` (60), then one trial call decides. While Google's is open, Stops are unconfirmed; while an LLM's is open, the chain moves to the next provider. Never Demo data.
 
 Chat limits (#116), per user (a Guest counts as one): a typed message is at most 500 characters, a chat takes `OTB_MESSAGES_PER_CHAT` (30) messages, and a user sends `OTB_MESSAGES_PER_USER_PER_DAY` (40) a UTC day over all their chats. Past a limit the message is a 429 `{code, message, retryable: false}` that says when to try again. After `OTB_OFF_TOPIC_STRIKES` (2) off-topic messages in a row, the rules alone read the next ones (no LLM) until one moves the chat on.
 

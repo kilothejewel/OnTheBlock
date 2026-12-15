@@ -123,6 +123,13 @@ class Settings(BaseSettings):
     ANSWER_LIVE_CHECKS_PER_CHAT_GUEST: int = 3
     ANSWER_LIVE_CHECKS_PER_CHAT_USER: int = 10
     CHANGES_PER_CHAT: int = 10  # Plan changes in one chat (#168, #116)
+    # Capacity (#115): new Plans a UTC day for everyone together, below the LLM free daily limits
+    DAILY_PLAN_CAP: int = 200
+    # Circuit breakers (#115): this many failures within the window open a provider's breaker for the cooldown
+    BREAKER_FAILURES: int = 5
+    BREAKER_WINDOW_SECONDS: float = 60
+    BREAKER_COOLDOWN_SECONDS: float = 60
+    ADMIN_EMAILS: List[str] = []  # accounts that may read /admin/status (#115)
     # Chat abuse limits (#116), per user (a guest counts as one)
     MESSAGES_PER_CHAT: int = 30
     MESSAGES_PER_USER_PER_DAY: int = 40  # over all of a user's chats, per UTC day

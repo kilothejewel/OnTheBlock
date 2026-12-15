@@ -93,6 +93,16 @@ def outbound_http(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def fresh_breakers():
+    """Each test starts with every circuit breaker closed (#115)."""
+    from app.services import breaker
+
+    breaker.reset()
+    yield
+    breaker.reset()
+
+
+@pytest.fixture(autouse=True)
 def quota_on_the_test_database(monkeypatch):
     """The free-quota guard counts in the test database, like everything else."""
     from app.services.quota import quota

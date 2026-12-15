@@ -8,6 +8,7 @@ from app.core.cities import City
 from app.core.config import settings
 from app.core.http_client import get_http_client
 from app.core.observability import count_call
+from app.services.breaker import breaker
 from app.services.demo_places import demo_search
 
 PLACES_API = "https://places.googleapis.com/v1"
@@ -110,6 +111,9 @@ class GooglePlacesService:
         params: Optional[Dict[str, Any]] = None,
         api_key: Optional[str] = None,
     ) -> Dict[str, Any]:
+        guard = breaker("google")
+        if not guard.allow():  # Google failed a lot just now (#115): callers degrade as for any failure
+            raise PlacesError("Google Places circuit breaker is open")
         headers = {"X-Goog-Api-Key": api_key or self.api_key}
         if field_mask:
             headers["X-Goog-FieldMask"] = field_mask
@@ -119,7 +123,12 @@ class GooglePlacesService:
                 method, f"{PLACES_API}/{path}", headers=headers, json=json, params=params
             )
         except httpx.HTTPError as exc:
+            guard.failure()
             raise PlacesError(f"Google Places request failed: {exc}") from exc
+        if response.status_code == 429 or response.status_code >= 500:
+            guard.failure()  # Google is down or throttling us; a 4xx about one place is not an outage
+        else:
+            guard.success()
         if response.status_code != 200:
             raise PlacesError(f"Google Places returned {response.status_code}: {response.text[:200]}")
         return response.json()
