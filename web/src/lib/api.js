@@ -8,7 +8,7 @@
 /** @typedef {Schemas['Stop']} Stop  One entry in a Plan */
 /** @typedef {Schemas['SavedStop']} SavedStop  A Stop read back from a saved Plan */
 /** @typedef {Schemas['GeneratedItinerary']} GeneratedPlan  POST /itineraries/generate */
-/** @typedef {Schemas['ItineraryCreate']} PlanToSave  POST /itineraries/ */
+/** @typedef {Schemas['PlanSave']} PlanToSave  POST /itineraries/: a chat's Plan version id, never its Stops (#101) */
 /** @typedef {Schemas['ItineraryResponse']} SavedPlan  A Plan in Trips */
 /** @typedef {Schemas['Brief']} Brief  What someone wants from a Plan (GLOSSARY) */
 /** @typedef {Schemas['BriefPatch']} BriefPatch  A change to a Brief */

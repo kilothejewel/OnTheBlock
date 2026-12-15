@@ -84,18 +84,8 @@ def test_generate_itinerary_requires_auth(client):
     assert resp.status_code == 401
 
 
-def test_save_list_get_delete_itinerary(client, auth_headers):
-    payload = {
-        "title": "Weekend Trip",
-        "destination": "Testville",
-        "budget": "$$",
-        "duration_days": 2,
-        "items": [{"day": 1, "activity": "Explore", "google_place_id": None}],
-    }
-
-    created = client.post("/api/v1/itineraries/", json=payload, headers=auth_headers)
-    assert created.status_code == 201
-    itinerary_id = created.json()["id"]
+def test_list_get_delete_itinerary(client, auth_headers, seed_trip):
+    itinerary_id = seed_trip(title="Weekend Trip", duration_days=2)
 
     listed = client.get("/api/v1/itineraries/", headers=auth_headers)
     assert listed.status_code == 200
@@ -110,17 +100,8 @@ def test_save_list_get_delete_itinerary(client, auth_headers):
     assert client.get("/api/v1/itineraries/", headers=auth_headers).json() == []
 
 
-def test_itinerary_access_is_per_user(client, auth_headers):
-    payload = {
-        "title": "Private Trip",
-        "destination": "Testville",
-        "budget": "$",
-        "duration_days": 1,
-        "items": [{"day": 1, "activity": "Explore", "google_place_id": None}],
-    }
-    itinerary_id = client.post(
-        "/api/v1/itineraries/", json=payload, headers=auth_headers
-    ).json()["id"]
+def test_itinerary_access_is_per_user(client, auth_headers, seed_trip):
+    itinerary_id = seed_trip(title="Private Trip")
 
     other_token = client.post(
         "/api/v1/auth/register",

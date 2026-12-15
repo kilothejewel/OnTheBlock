@@ -153,13 +153,9 @@ class TestHiddenCities:
         resp = client.get("/api/v1/hotspots/recommend?query=bunny%20chow&city=durban", headers=auth_headers)
         assert resp.status_code == 422
 
-    def test_a_saved_plan_in_a_hidden_city_still_opens(self, client, auth_headers, durban_hidden):
-        saved = client.post("/api/v1/itineraries/", headers=auth_headers, json={
-            "title": "Durban day", "destination": "Durban", "budget": "$", "city": "durban",
-            "items": [{"day": 1, "activity": "Beach"}],
-        })
-        assert saved.status_code == 201, saved.text
-        assert client.get(f"/api/v1/itineraries/{saved.json()['id']}", headers=auth_headers).json()["city"] == "durban"
+    def test_a_saved_plan_in_a_hidden_city_still_opens(self, client, auth_headers, durban_hidden, seed_trip):
+        trip_id = seed_trip(title="Durban day", destination="Durban", budget="$", city="durban")
+        assert client.get(f"/api/v1/itineraries/{trip_id}", headers=auth_headers).json()["city"] == "durban"
 
     def test_an_unknown_city_is_refused(self, client, auth_headers):
         resp = client.post("/api/v1/itineraries/generate", json={"city": "paris", "budget": "$", "duration_days": 1}, headers=auth_headers)

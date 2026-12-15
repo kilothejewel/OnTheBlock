@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import GoogleAttribution from '../components/GoogleAttribution';
 import { cityBySlug, useCities } from '../lib/cities';
-import { useAccountPrompt, usePlanning, useSession } from '../state/contexts';
+import { useAccountPrompt, useLibrary, usePlanning, useSession } from '../state/contexts';
 import { basisLabel, breakdown, closeToBudget, money, overBudget, range, total, totalLine } from './money';
 import type { Chip, Leg, Stop } from './types';
 import { type Action, type Line, type Source, chipMessage, useChat } from './useChat';
@@ -228,7 +228,8 @@ export default function ChatPage() {
   const cities = useCities();
   const citySlug = cityParam || planning.city;
   const city = cityBySlug(cities, citySlug);
-  const { ensureGuest, signedIn } = useSession();
+  const { ensureGuest, signedIn, api } = useSession();
+  const { addTrip } = useLibrary();
   const { requireAccount, noteEngagement } = useAccountPrompt();
   const [text, setText] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -271,7 +272,18 @@ export default function ChatPage() {
     noteEngagement();
     void chat.send(chipMessage(chip), chip.label);
   };
-  const confirm = () => void chat.send({ action: { action: 'looks_good' } }, 'Looks good');
+  // Runs for an account only (a guest signs up first). The server saved the Plan on "looks good";
+  // asking again by its id is idempotent and gives History its copy (#101).
+  const confirm = async () => {
+    const planVersionId = chat.plan?.plan_version_id;
+    await chat.send({ action: { action: 'looks_good' } }, 'Looks good');
+    if (!planVersionId) return;
+    try {
+      addTrip(await api('/itineraries/', { method: 'POST', body: { plan_version_id: planVersionId } }));
+    } catch {
+      // The chat already said whether it saved; History reloads its list on the next visit.
+    }
+  };
 
   const confirmed = chat.lines.some((l) => l.role === 'user' && l.text.toLowerCase() === 'looks good') && chat.chips.length === 0;
 
@@ -363,7 +375,7 @@ export default function ChatPage() {
             {chat.stops.length > 0 && !chat.demo && <GoogleAttribution className="plan-panel__attribution" />}
             {chat.plan && !confirmed && (
               <button type="button" className="btn btn--primary plan-panel__save" disabled={chat.busy}
-                onClick={signedIn ? confirm : requireAccount(confirm, 'Create a free account to save this plan to History.')}>
+                onClick={signedIn ? () => void confirm() : requireAccount(() => void confirm(), 'Create a free account to save this plan to History.')}>
                 Save to History
               </button>
             )}

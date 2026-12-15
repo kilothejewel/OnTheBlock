@@ -193,7 +193,9 @@ describe('the chat planner', () => {
   it('saving as a guest opens the sign-up sheet, then saves with the new account', async () => {
     const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': ({ body }) => (body.action
       ? [200, sse([{ type: 'message', text: 'Saved to History. Ask me anything about these places.', chips: [] }]), 'text/event-stream']
-      : [200, PLAN_STREAM, 'text/event-stream']) });
+      : [200, PLAN_STREAM, 'text/event-stream']),
+    'POST /itineraries/': [200, { id: 7, title: 'A green day in Cape Town', destination: 'Cape Town', budget: 'R1,000 pp',
+      duration_days: 1, city: 'cape-town', currency: 'ZAR', items: [], user_id: 1, created_at: '2026-12-03T08:00:00' }] });
     renderAt('/chat/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
@@ -209,6 +211,11 @@ describe('the chat planner', () => {
     const save = calls.filter((c) => c.key === 'POST /chats/chat-1/messages').pop();
     expect(save.body).toEqual({ action: { action: 'looks_good' } });
     expect(save.auth).toBe(ACCOUNT);
+    // History gets the server's copy of the Plan, by its id: Stops are never sent (#101)
+    await vi.waitFor(() => expect(calls.some((c) => c.key === 'POST /itineraries/')).toBe(true));
+    const trip = calls.find((c) => c.key === 'POST /itineraries/');
+    expect(trip.body).toEqual({ plan_version_id: 'pv-1' });
+    expect(trip.auth).toBe(ACCOUNT);
   });
 
   it('shows what a change did, and Undo brings the previous Plan back', async () => {

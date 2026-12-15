@@ -241,17 +241,10 @@ def test_generate_rejects_invalid_requests(client, auth_headers, payload):
     assert resp.status_code == 422
 
 
-def test_saved_itinerary_keeps_city_and_currency(client, auth_headers):
-    payload = {
-        "title": "A day out in Tokyo",
-        "destination": "Tokyo",
-        "budget": "$",
-        "duration_days": 1,
-        "city": "tokyo",
-        "currency": "JPY",
-        "items": [{"day": 1, "activity": "Explore", "estimated_cost": 1500}],
-    }
-    saved = client.post("/api/v1/itineraries/", json=payload, headers=auth_headers).json()
+def test_saved_itinerary_keeps_city_and_currency(client, auth_headers, seed_trip):
+    trip_id = seed_trip(title="A day out in Tokyo", destination="Tokyo", budget="$", city="tokyo", currency="JPY",
+                        items=[{"day": 1, "activity": "Explore", "estimated_cost": 1500}])
+    saved = client.get(f"/api/v1/itineraries/{trip_id}", headers=auth_headers).json()
     assert saved["currency"] == "JPY"
     assert saved["city"] == "tokyo"
 

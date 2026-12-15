@@ -42,6 +42,7 @@ from app.schemas.chat_events import (
 from app.schemas.llm import Turn
 from app.services.answer import PlaceInPlan, evidence_for, links_for, resolve_place
 from app.services.answer import answer as answer_question
+from app.services.history import save_plan
 from app.services.conversation import ChipAnswer, ReviewAction, Typed, after_plan, merge, missing, next_step
 from app.services.guests import take_guest_plan
 from app.services.llm import request_country
@@ -200,6 +201,9 @@ class _Turn:
             await self.message(step.reminder)
         elif step.kind == "emergency":
             await self.fallback(emergency())  # fixed words, never an LLM's (#170 level 5)
+        elif step.kind == "confirm" and not self.actor.is_guest and versions:
+            save_plan(db, self.actor, versions[0].id)  # History (#101); saving again returns the same Trip
+            await self.message(step.say, step.chips, step.account_required)
         elif step.kind == "redirect":
             await self.fallback(off_topic())
             await self.message(step.reminder)

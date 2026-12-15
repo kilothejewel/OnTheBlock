@@ -863,13 +863,13 @@
           "itineraries"
         ],
         "summary": "Save Itinerary",
-        "description": "Save a generated itinerary to the user's account.",
+        "description": "Save a chat's Plan to History by its Plan version id (#101). Accounts only.",
         "operationId": "save_itinerary_api_v1_itineraries__post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ItineraryCreate"
+                "$ref": "#/components/schemas/PlanSave"
               }
             }
           },
@@ -885,6 +885,22 @@
                 }
               }
             }
+          },
+          "200": {
+            "description": "This Plan version was already saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Plan version in your chats"
+          },
+          "410": {
+            "description": "The old shape, with items"
           },
           "422": {
             "description": "Validation Error",
@@ -2525,73 +2541,6 @@
         ],
         "title": "InterestWeight"
       },
-      "ItineraryCreate": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Title"
-          },
-          "destination": {
-            "type": "string",
-            "maxLength": 100,
-            "title": "Destination"
-          },
-          "duration_days": {
-            "type": "integer",
-            "maximum": 7.0,
-            "minimum": 1.0,
-            "title": "Duration Days",
-            "default": 1
-          },
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          },
-          "budget": {
-            "type": "string",
-            "enum": [
-              "$",
-              "$$",
-              "$$$"
-            ],
-            "title": "Budget"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Stop"
-            },
-            "type": "array",
-            "title": "Items"
-          }
-        },
-        "type": "object",
-        "required": [
-          "title",
-          "destination",
-          "budget",
-          "items"
-        ],
-        "title": "ItineraryCreate"
-      },
       "ItineraryGenerate": {
         "properties": {
           "city": {
@@ -3107,6 +3056,38 @@
           "currency"
         ],
         "title": "PlanDoneEvent"
+      },
+      "PlanSave": {
+        "properties": {
+          "plan_version_id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Plan Version Id",
+            "description": "From the chat's plan.done event"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Defaults to the Plan's own title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plan_version_id"
+        ],
+        "title": "PlanSave",
+        "description": "Save a chat's Plan to History (#101). The server copies the Plan from its\nown Plan version: Stops are never sent. A body with `items` (the old\nshape) gets 410."
       },
       "PlanVersionData": {
         "properties": {

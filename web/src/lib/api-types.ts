@@ -381,7 +381,7 @@ export interface paths {
         put?: never;
         /**
          * Save Itinerary
-         * @description Save a generated itinerary to the user's account.
+         * @description Save a chat's Plan to History by its Plan version id (#101). Accounts only.
          */
         post: operations["save_itinerary_api_v1_itineraries__post"];
         delete?: never;
@@ -1015,29 +1015,6 @@ export interface components {
              */
             weight?: number;
         };
-        /** ItineraryCreate */
-        ItineraryCreate: {
-            /** Title */
-            title: string;
-            /** Destination */
-            destination: string;
-            /**
-             * Duration Days
-             * @default 1
-             */
-            duration_days?: number;
-            /** City */
-            city?: string | null;
-            /** Currency */
-            currency?: string | null;
-            /**
-             * Budget
-             * @enum {string}
-             */
-            budget: "$" | "$$" | "$$$";
-            /** Items */
-            items: components["schemas"]["Stop"][];
-        };
         /** ItineraryGenerate */
         ItineraryGenerate: {
             /**
@@ -1241,6 +1218,24 @@ export interface components {
             notes?: string[];
             /** Trace Id */
             trace_id?: string | null;
+        };
+        /**
+         * PlanSave
+         * @description Save a chat's Plan to History (#101). The server copies the Plan from its
+         *     own Plan version: Stops are never sent. A body with `items` (the old
+         *     shape) gets 410.
+         */
+        PlanSave: {
+            /**
+             * Plan Version Id
+             * @description From the chat's plan.done event
+             */
+            plan_version_id: string;
+            /**
+             * Title
+             * @description Defaults to the Plan's own title
+             */
+            title?: string | null;
         };
         /** PlanVersionData */
         PlanVersionData: {
@@ -2209,10 +2204,19 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ItineraryCreate"];
+                "application/json": components["schemas"]["PlanSave"];
             };
         };
         responses: {
+            /** @description This Plan version was already saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryResponse"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {
@@ -2221,6 +2225,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ItineraryResponse"];
                 };
+            };
+            /** @description No such Plan version in your chats */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The old shape, with items */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

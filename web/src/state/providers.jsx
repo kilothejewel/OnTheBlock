@@ -278,7 +278,7 @@ function LibraryProvider({ children }) {
     }
   }, [api, notify, reportError, savedHotspots]);
 
-  const addTrip = useCallback((trip) => setSavedItineraries((prev) => [trip, ...prev]), []);
+  const addTrip = useCallback((trip) => setSavedItineraries((prev) => [trip, ...prev.filter((t) => t.id !== trip.id)]), []);
 
   const deleteTrip = useCallback(async (id) => {
     try {

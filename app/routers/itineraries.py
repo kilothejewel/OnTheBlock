@@ -8,12 +8,13 @@ from app.core.database import get_db
 from app.core.errors import ServiceUnavailable
 from app.core.rate_limit import limiter
 from app.core.config import settings
-from app.core.security import get_actor, get_current_user
+from app.core.security import get_actor, get_current_user, require_account
 from app.models.user import User
 from app.models.itinerary import Itinerary
-from app.schemas.itinerary import GeneratedItinerary, ItineraryCreate, ItineraryResponse, ItineraryGenerate
+from app.schemas.itinerary import GeneratedItinerary, ItineraryResponse, ItineraryGenerate, PlanSave
 from app.services.itinerary import itinerary_service
 from app.services.guests import take_guest_plan
+from app.services.history import PlanNotFound, save_plan
 from app.services.plan_quota import give_back_plan, take_plan
 from app.core.observability import call_summary
 
@@ -90,29 +91,25 @@ async def generate_itinerary(
             detail="Couldn't plan that day. Please try again."
         )
 
-@router.post("/", response_model=ItineraryResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=ItineraryResponse, status_code=status.HTTP_201_CREATED,
+             responses={200: {"model": ItineraryResponse, "description": "This Plan version was already saved"},
+                        404: {"description": "No such Plan version in your chats"},
+                        410: {"description": "The old shape, with items"}})
 def save_itinerary(
-    itinerary_in: ItineraryCreate,
+    body: PlanSave,
+    response: Response,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_account),
 ):
-    """
-    Save a generated itinerary to the user's account.
-    """
-    itinerary = Itinerary(
-        user_id=current_user.id,
-        title=itinerary_in.title,
-        destination=itinerary_in.destination,
-        budget=itinerary_in.budget,
-        duration_days=itinerary_in.duration_days,
-        city=itinerary_in.city,
-        currency=itinerary_in.currency,
-        items=[stop.model_dump() for stop in itinerary_in.items]
-    )
-    db.add(itinerary)
-    db.commit()
-    db.refresh(itinerary)
-    return itinerary
+    """Save a chat's Plan to History by its Plan version id (#101). Accounts only."""
+    try:
+        trip, created = save_plan(db, current_user, body.plan_version_id, body.title)
+    except PlanNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan not found")
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return trip
+
 
 @router.get("/", response_model=List[ItineraryResponse])
 def list_saved_itineraries(
