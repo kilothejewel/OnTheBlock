@@ -173,3 +173,17 @@ def test_the_openapi_schema_documents_every_event(client):
     refs = {item["$ref"].rsplit("/", 1)[-1] for item in stream["properties"]["event"]["oneOf"]}
     assert refs == {"StatusEvent", "BriefEvent", "MessageEvent", "StopEvent", "PlanChangeEvent", "PlanDoneEvent", "AnswerEvent", "FallbackEvent",
                     "ErrorEvent"}
+
+
+def test_demo_pool_uses_real_areas_so_sourced_fees_apply():
+    from app.core.cities import get_city
+    from app.services.costs import estimate_stop
+    from app.schemas.brief import Brief
+    from app.services.planner import demo_pool
+    pool = {p.name: p for p in demo_pool(Brief.model_construct(city="cape-town"))}
+    garden = pool["Kirstenbosch National Botanical Garden"]
+    assert garden.area_id == "kirstenbosch"
+    cost = estimate_stop({"name": garden.name, "area": garden.area_id, "categories": garden.categories},
+                         "activity", get_city("cape-town"))
+    assert cost.basis == "fee_table" and cost.min == 110
+    assert "nature" not in pool["Bo-Kaap"].interests and "history" in pool["Bo-Kaap"].interests

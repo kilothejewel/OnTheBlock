@@ -182,7 +182,14 @@ function LegRow({ leg, currency }: { leg: Leg; currency: string }) {
   );
 }
 
-function StopCard({ stop, currency }: { stop: Stop; currency: string }) {
+// "not confirmed" says nothing new on a Demo Plan: the panel already says it isn't checked live.
+const HIDDEN_BADGES = { live: ['price not confirmed'], demo: ['price not confirmed', 'not confirmed'] };
+
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function StopCard({ stop, currency, demo = false }: { stop: Stop; currency: string; demo?: boolean }) {
   const [showBasis, setShowBasis] = useState(false);
   const cost = range(stop.cost_min, stop.cost_max, currency);
   return (
@@ -198,7 +205,8 @@ function StopCard({ stop, currency }: { stop: Stop; currency: string }) {
             {cost ?? 'Price not confirmed'}
           </button>
           {stop.rating != null && <span className="stop__rating">★ {stop.rating.toFixed(1)}</span>}
-          {stop.badges?.filter((b) => b !== 'price not confirmed').map((b) => <span key={b} className="tag">{b}</span>)}
+          {stop.badges?.filter((b) => !HIDDEN_BADGES[demo ? 'demo' : 'live'].includes(b))
+            .map((b) => <span key={b} className="tag tag--sentence">{sentence(b)}</span>)}
           {stop.maps_url && (
             <a className="stop__maps" href={stop.maps_url} target="_blank" rel="noreferrer">
               Open in Google Maps <ExternalLink size={12} aria-hidden="true" />
@@ -346,7 +354,7 @@ export default function ChatPage() {
             {chat.demo && <p className="chat-note">Demo: sample places, not checked live.</p>}
             <ol className="timeline">
               {chat.stops.map((stop) => (
-                <StopAndLeg key={`${stop.index}-${stop.name}`} stop={stop} currency={currency} />
+                <StopAndLeg key={`${stop.index}-${stop.name}`} stop={stop} currency={currency} demo={chat.demo} />
               ))}
             </ol>
             {chat.plan?.notes?.map((n) => <p key={n} className="plan-panel__note">{n}</p>)}
@@ -364,10 +372,10 @@ export default function ChatPage() {
   );
 }
 
-function StopAndLeg({ stop, currency }: { stop: Stop; currency: string }) {
+function StopAndLeg({ stop, currency, demo }: { stop: Stop; currency: string; demo?: boolean }) {
   return (
     <>
-      <StopCard stop={stop} currency={currency} />
+      <StopCard stop={stop} currency={currency} demo={demo} />
       {stop.travel_to_next && <LegRow leg={stop.travel_to_next} currency={currency} />}
     </>
   );

@@ -197,3 +197,17 @@ def test_the_old_unverified_path_is_gone():
     assert not hasattr(itinerary.ItineraryService, "_validate_and_enrich_items")
     assert "[Unverified]" not in open(itinerary.__file__, encoding="utf-8").read()
     assert not hasattr(llm_module, "AsyncOpenAI")
+
+
+def test_template_copy_does_not_repeat_an_area_already_in_the_name():
+    from app.schemas.llm import Candidate, SkeletonSlot
+    from app.services.llm import template_stop
+    stop = template_stop(SkeletonSlot(slot_id="s2", kind="activity", start="10:00", interest="history"),
+                         Candidate(key="s2c1", name="Bo-Kaap", area="Bo-Kaap"))
+    assert "Bo-Kaap in Bo-Kaap" not in stop.why and stop.why.startswith("Bo-Kaap")
+    other = template_stop(SkeletonSlot(slot_id="s2", kind="activity", start="10:00", interest="history"),
+                          Candidate(key="s2c1", name="Slave Lodge", area="City Bowl"))
+    assert "Slave Lodge in City Bowl" in other.why
+    garden = template_stop(SkeletonSlot(slot_id="s2", kind="activity", start="10:00", interest="nature"),
+                           Candidate(key="s2c1", name="Kirstenbosch National Botanical Garden", area="Kirstenbosch and Table Mountain"))
+    assert "Table Mountain" not in garden.why

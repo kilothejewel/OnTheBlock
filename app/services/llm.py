@@ -572,9 +572,16 @@ _KIND_OPENERS = {
 }
 
 
+def _names_overlap(area: str, name: str) -> bool:
+    """True when the place's name already says where it is ("Kirstenbosch Garden" in "Kirstenbosch and Table Mountain")."""
+    def words(text: str) -> set:
+        return {w for w in re.findall(r"[a-z]+", text.lower()) if len(w) > 3}
+    return bool(words(area) & words(name)) or area.lower() in name.lower()
+
+
 def template_stop(slot: SkeletonSlot, candidate: Candidate) -> ComposedStop:
     """Plain, true copy from the candidate's own details: no model, no claims about price, hours or ratings."""
-    where = f" in {candidate.area}" if candidate.area else ""
+    where = f" in {candidate.area}" if candidate.area and not _names_overlap(candidate.area, candidate.name) else ""
     interest = INTERESTS.get(slot.interest or "")
     if slot.kind in _KIND_OPENERS:
         why = f"{_KIND_OPENERS[slot.kind]} at {candidate.name}{where}."

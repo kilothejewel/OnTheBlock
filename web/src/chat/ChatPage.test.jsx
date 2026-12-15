@@ -97,6 +97,27 @@ describe('the chat planner', () => {
     expect(sent.body).toEqual({ content: 'R500 day of beaches and coffee' });
   });
 
+  it('shows badges in sentence case, and leaves "not confirmed" off a Demo Plan', async () => {
+    const badges = ['not confirmed', 'hours not confirmed', 'price not confirmed'];
+    const stream = (demo) => sse([
+      { type: 'plan.stop', stop: STOP(1, 'Kirstenbosch', { badges }), demo },
+      { type: 'plan.done', plan_version_id: 'pv-1', title: 'A green day', total_min: 0, total_max: 0, currency: 'ZAR', notes: [], demo },
+    ]);
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, stream(false), 'text/event-stream'] });
+    renderAt('/chat/cape-town');
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    expect(await screen.findByText('Not confirmed')).toBeTruthy();
+    expect(screen.getByText('Hours not confirmed')).toBeTruthy();
+    cleanup();
+
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, stream(true), 'text/event-stream'] });
+    renderAt('/chat/cape-town');
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    expect(await screen.findByText('Demo: sample places, not checked live.')).toBeTruthy();
+    expect(screen.queryByText('Not confirmed')).toBeNull();
+    expect(screen.getByText('Hours not confirmed')).toBeTruthy();
+  });
+
   it('sends chips back as structured messages and picks several interests at once', async () => {
     const ask = sse([{ type: 'message', text: 'What are you into?', chips: [
       { label: 'Nature', payload: { field: 'interests', value: ['nature'] } },
