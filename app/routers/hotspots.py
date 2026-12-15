@@ -1,46 +1,15 @@
-import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
-from app.core.cities import PlannableCity, get_city
 from app.core.database import get_db
-from app.core.errors import ServiceUnavailable
-from app.core.rate_limit import limiter
 from app.core.security import get_current_user
 from app.models.user import User
 from app.models.hotspot import Hotspot
 from app.schemas.hotspot import HotspotCreate, HotspotResponse
-from app.services.places import PlacesError, SearchQuotaReached, places_service
 
-log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/hotspots", tags=["hotspots"])
-
-@router.get("/recommend", response_model=List[HotspotCreate])
-@limiter.limit("20/minute")
-async def recommend_hotspots(
-    request: Request,
-    response: Response,
-    query: str = Query(..., min_length=1, max_length=120),
-    city: PlannableCity = "cape-town",
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Search places in one of the supported cities with Google Places.
-
-    Rate limited to 20 requests/minute per client (each call hits Google Places).
-    Accounts only (a guest gets 401 account_required) until #128 moves Discover
-    to our catalogue; every search counts against the free Enterprise quota (#127).
-    """
-    try:
-        return await places_service.search_places(query, get_city(city))
-    except SearchQuotaReached:
-        log.info("discover search refused by the quota guard", extra={"city": city})
-        raise ServiceUnavailable("search_busy", "Search is busy today. Try the planner instead.")
-    except PlacesError as e:
-        log.warning("places search failed", extra={"city": city, "error": str(e)})
-        raise ServiceUnavailable("places_unavailable", "Couldn't reach Google Places right now. Please try again.")
 
 @router.post("/", response_model=HotspotResponse, status_code=status.HTTP_201_CREATED)
 def save_hotspot(

@@ -148,16 +148,26 @@ describe('signed-out visitors', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('get the sign-up sheet, not another page, when they search from Discover', async () => {
-    renderAt('/discover', SIGNED_OUT);
+  it('can search Discover as a guest, and get the sign-up sheet when they save a place', async () => {
+    const calls = renderAt('/discover', SIGNED_OUT, {
+      ...LIBRARY,
+      'POST /auth/guest': [200, { access_token: 'guest.jwt.token' }],
+      'GET /discover': [200, [{ place_id: 1, google_place_id: 'ChIJtruth0001', name: 'Truth Coffee', address: 'City Bowl, Cape Town', types: 'cafe', maps_url: 'https://www.google.com/maps/search/?api=1&query=Truth' }]],
+    });
     await heading("What's good on the block?");
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'cafes' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'coffee' } });
 
     fireEvent.submit(screen.getByRole('search'));
 
+    expect(await screen.findByRole('heading', { name: 'Truth Coffee' })).toBeTruthy();
+    expect(calls).toContain('POST /auth/guest');
+    expect(calls).toContain('GET /discover');
+    expect(calls.some((c) => c.includes('/places/') && c.endsWith('/photo'))).toBe(false); // no Google photo per card
+    expect(screen.getByRole('link', { name: /directions/i }).getAttribute('href')).toContain('query=Truth');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Truth Coffee to Favorites' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Create a free account to search places.')).toBeTruthy();
-    expect(await heading("What's good on the block?")).toBeTruthy(); // still on Discover underneath
+    expect(within(dialog).getByText('Create a free account to keep places in Favorites.')).toBeTruthy();
   });
 });
 

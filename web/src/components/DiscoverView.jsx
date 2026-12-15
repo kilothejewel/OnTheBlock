@@ -24,7 +24,7 @@ const DISCOVER_CATEGORIES = ['Food', 'Coffee', 'Nightlife', 'Nature', 'Beaches']
 export default function DiscoverView({ city, searchQuery, setSearchQuery, onSearch, onPickCategory, searchLoading, searchError, onRetry, places, savedHotspots, onToggleSave }) {
   const savedIds = new Set(savedHotspots.map((h) => h.google_place_id));
   const cityName = cityBySlug(useCities(), city)?.name;
-  const isDemo = places.length > 0 && places.every((p) => isDemoPlaceId(p.google_place_id));
+  const isDemo = places.length > 0 && places.every((p) => p.demo || isDemoPlaceId(p.google_place_id));
 
   return (
     <>
@@ -92,8 +92,9 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
           <div className="grid">
             {places.map((place) => (
               <PlaceCard
-                key={place.google_place_id}
+                key={place.place_id ?? place.google_place_id}
                 place={place}
+                loadPhoto={false}
                 isSaved={savedIds.has(place.google_place_id)}
                 onToggleSave={onToggleSave}
               />

@@ -88,13 +88,14 @@ class TestCallCounts:
     def test_google_calls_are_counted_per_request(self, client, auth_headers, outbound_http, monkeypatch, caplog):
         outbound_http.respond_with(lambda request: httpx.Response(200, json={"places": []}))
         monkeypatch.setattr(places_service, "api_key", "test-key")
+        monkeypatch.setattr(places_service, "_photo_urls", {})
         caplog.set_level(logging.INFO)
 
-        client.get("/api/v1/hotspots/recommend?query=coffee&city=cape-town", headers=auth_headers)
+        client.get("/api/v1/places/ChIJabc123def456/photo", headers=auth_headers)  # details only: no photos
         client.get("/health")
 
-        search, health = request_logs(caplog)[-2:]
-        assert (search.google_calls, health.google_calls) == (1, 0)
+        photo, health = request_logs(caplog)[-2:]
+        assert (photo.google_calls, health.google_calls) == (1, 0)
 
     def test_a_demo_plan_makes_no_calls(self, client, auth_headers, caplog, monkeypatch):
         import app.schemas.brief as brief_module

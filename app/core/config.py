@@ -73,7 +73,6 @@ class Settings(BaseSettings):
         "google.details_enterprise": {"day": 30, "month": 950},  # free cap 1,000 a month
         "google.details_pro": {"day": 160, "month": 4750},  # free cap 5,000 a month
         "google.photos": {"day": 30, "month": 950},  # Place Details Photos; free cap 1,000
-        "google.text_search_enterprise": {"day": 30, "month": 900},  # Discover search (#127, #128)
         "google.text_ids": {"day": 1000},  # free and uncapped; stops runaway loops
         "llm.gemini.*": {"day": 200},  # requests a day per model
         "llm.groq.*": {"day": 500},  # requests a day per model

@@ -29,7 +29,7 @@ Some code names still predate the [glossary](../GLOSSARY.md): `Itinerary` is a P
 
 ### Cities
 
-`app/data/cities.yaml` is the city registry: name, province, currency, time zone, centre, metro `bounds` and `launch_status` (`live`, `beta` or `hidden`) per city. It's validated when the API starts; a broken file stops startup with the reason. Only `live` and `beta` cities take new Plans and searches; a `hidden` city's saved Plans still open. Google Text Search is restricted to a city's `bounds`, and results outside them are dropped. `GET /api/v1/cities` lists the visible cities, South Africa first, for the web and mobile pickers.
+`app/data/cities.yaml` is the city registry: name, province, currency, time zone, centre, metro `bounds` and `launch_status` (`live`, `beta` or `hidden`) per city. It's validated when the API starts; a broken file stops startup with the reason. Only `live` and `beta` cities take new Plans and searches; a `hidden` city's saved Plans still open. Discover (`GET /api/v1/discover`, open to guests) searches the city's own `places` catalogue by name, category and Interest and makes no Google call (#128); without a Google key it searches the city's Demo places, labelled as Demo. `GET /api/v1/cities` lists the visible cities, South Africa first, for the web and mobile pickers.
 
 ### Places catalogue
 

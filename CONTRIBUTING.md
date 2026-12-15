@@ -65,13 +65,13 @@ v2 runs on free tiers only. The code stops first (the quota guard, `app/services
 | Provider | Project / key | Limit set at the provider | Why |
 | --- | --- | --- | --- |
 | Google Places | `otb-live` · `OTB_GOOGLE_LIVE_KEY` | Place Details **30/day**, nothing else | Live check of final Stops (#93): about 930 Enterprise calls a month, under the 1,000 free |
-| Google Places | `otb-display` · `OTB_GOOGLE_DISPLAY_KEY` | Place Details **160/day**, Place Photos **30/day**, Text Search **30/day** | Display details (#29), photos, Discover search until #128 |
+| Google Places | `otb-display` · `OTB_GOOGLE_DISPLAY_KEY` | Place Details **160/day**, Place Photos **30/day** | Display details (#29) and photos. Discover searches our own catalogue (#128), so this key makes no Text Search call |
 | Google Places | `otb-matching` · GitHub Actions secret only | Text Search **1,000/day** | The IDs-only matching job (#120), field mask `places.id` |
 | Google Cloud billing | the billing account | Budget alert at **USD 1**; budget → Pub/Sub → function that disables billing | Places stops ("not confirmed") instead of charging |
 | Gemini | AI Studio key on a project with **no billing account** | Free tier only | Intake and compose (#90) |
 | Groq | Free plan, **no card** | Free plan only | Second LLM provider (#90) |
 
-Don't raise any Text Search quota above 30/day until #127 has merged. Without the split keys (local dev), the API uses `OTB_GOOGLE_PLACES_API_KEY` for everything.
+Without the split keys (local dev), the API uses `OTB_GOOGLE_PLACES_API_KEY` for everything.
 
 > TODO(cameron): confirm once set. Each row is the target; tick it off in #44 once the console matches.
 

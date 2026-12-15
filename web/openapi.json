@@ -609,6 +609,96 @@
         }
       }
     },
+    "/api/v1/discover": {
+      "get": {
+        "tags": [
+          "discover"
+        ],
+        "summary": "Discover",
+        "operationId": "discover_api_v1_discover_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cape-town",
+                "johannesburg",
+                "durban",
+                "pretoria",
+                "stellenbosch",
+                "miami",
+                "london",
+                "tokyo"
+              ],
+              "default": "cape-town",
+              "title": "City"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Area"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoverPlace"
+                  },
+                  "title": "Response Discover Api V1 Discover Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/city-requests": {
       "post": {
         "tags": [
@@ -654,80 +744,6 @@
             "HTTPBearer": []
           }
         ]
-      }
-    },
-    "/api/v1/hotspots/recommend": {
-      "get": {
-        "tags": [
-          "hotspots"
-        ],
-        "summary": "Recommend Hotspots",
-        "description": "Search places in one of the supported cities with Google Places.\n\nRate limited to 20 requests/minute per client (each call hits Google Places).\nAccounts only (a guest gets 401 account_required) until #128 moves Discover\nto our catalogue; every search counts against the free Enterprise quota (#127).",
-        "operationId": "recommend_hotspots_api_v1_hotspots_recommend_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "query",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 120,
-              "title": "Query"
-            }
-          },
-          {
-            "name": "city",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "cape-town",
-                "johannesburg",
-                "durban",
-                "pretoria",
-                "stellenbosch",
-                "miami",
-                "london",
-                "tokyo"
-              ],
-              "default": "cape-town",
-              "title": "City"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/HotspotCreate"
-                  },
-                  "title": "Response Recommend Hotspots Api V1 Hotspots Recommend Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/hotspots/": {
@@ -2166,6 +2182,92 @@
           "created_at"
         ],
         "title": "CityRequestOut"
+      },
+      "DiscoverPlace": {
+        "properties": {
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
+          "google_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Place Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "types": {
+            "type": "string",
+            "title": "Types",
+            "default": ""
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interests",
+            "default": []
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "maps_url": {
+            "type": "string",
+            "title": "Maps Url"
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "maps_url"
+        ],
+        "title": "DiscoverPlace",
+        "description": "A Discover result (#128): our catalogue's fields only, no Google data."
       },
       "ErrorEvent": {
         "properties": {

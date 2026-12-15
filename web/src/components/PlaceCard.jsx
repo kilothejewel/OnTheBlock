@@ -3,17 +3,24 @@ import GoogleAttribution from './GoogleAttribution';
 import PlacePhoto from './PlacePhoto';
 import { isGooglePlace, mapsUrl, placeCategory, priceLevelLabel, prettyType } from '../lib/places';
 
-export default function PlaceCard({ place, isSaved, onToggleSave }) {
+// loadPhoto: false on Discover, whose results come from our own catalogue
+// (#128): a Google photo per card would cost a call each.
+export default function PlaceCard({ place, isSaved, onToggleSave, loadPhoto = true }) {
   const category = placeCategory(place);
   const types = (place.types || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 3);
   const price = priceLevelLabel(place.price_level);
   const fromGoogle = isGooglePlace(place.google_place_id);
+  const isDemo = place.demo ?? !fromGoogle;
+  // Favorites are keyed on the Google place ID (ADR 0002): a catalogue place with none can't be saved yet.
+  const canSave = Boolean(place.google_place_id);
+  // Google's attribution goes with Google content: a rating, or a photo we load.
+  const showsGoogle = fromGoogle && (loadPhoto || place.rating != null);
 
   return (
     <article className="card place-card hover-zoom">
-      <PlacePhoto category={category} seed={place.google_place_id || place.name} src={place.photo_url} placeId={place.google_place_id}>
+      <PlacePhoto category={category} seed={place.google_place_id || place.name} src={place.photo_url} placeId={loadPhoto ? place.google_place_id : undefined}>
         {price ? <span className="badge">{price}</span> : <span />}
-        {!fromGoogle && <span className="badge badge--demo">Demo</span>}
+        {isDemo && <span className="badge badge--demo">Demo</span>}
       </PlacePhoto>
 
       <div className="place-card__body">
@@ -38,11 +45,11 @@ export default function PlaceCard({ place, isSaved, onToggleSave }) {
           )}
           {types.map((t) => <span key={t} className="tag">{prettyType(t)}</span>)}
         </div>
-        {fromGoogle && <GoogleAttribution className="place-card__attribution" />}
+        {showsGoogle && <GoogleAttribution className="place-card__attribution" />}
         <div className="place-card__footer">
           <a
             className="btn btn--outline"
-            href={mapsUrl({ name: place.name, address: place.address, placeId: place.google_place_id })}
+            href={place.maps_url || mapsUrl({ name: place.name, address: place.address, placeId: place.google_place_id })}
             target="_blank"
             rel="noreferrer"
           >
@@ -53,6 +60,8 @@ export default function PlaceCard({ place, isSaved, onToggleSave }) {
             className={isSaved ? 'btn btn--accent-outline' : 'btn btn--primary'}
             aria-pressed={isSaved}
             aria-label={isSaved ? `In Favorites. Remove ${place.name} from Favorites` : `Add ${place.name} to Favorites`}
+            disabled={!canSave}
+            title={canSave ? undefined : "This place can't be saved yet."}
             onClick={() => onToggleSave(place)}
           >
             <Heart size={16} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} />

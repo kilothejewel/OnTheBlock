@@ -307,7 +307,7 @@ function LibraryProvider({ children }) {
 // The city the whole app is in, and Discover's search. Plans are made in the
 // chat (chat/, #103); the old form planner is gone (#118).
 function PlanningProvider({ children }) {
-  const { token, api } = useSession();
+  const { token, actorApi } = useSession();
   const { reportError } = useToast();
 
   // One city for the whole app. A remembered city that's no longer listed
@@ -345,14 +345,15 @@ function PlanningProvider({ children }) {
     setSearchLoading(true);
     setSearchError(null);
     try {
-      setPlaces(await api(`/hotspots/recommend?query=${encodeURIComponent(q)}&city=${city}`));
+      // Our own places catalogue (#128): no Google call, so guests can search too.
+      setPlaces(await actorApi(`/discover?q=${encodeURIComponent(q)}&city=${city}`));
     } catch (err) {
       if (err.retryable) setSearchError({ message: err.message || "Couldn't load places. Please try again." });
       else reportError(err, "Couldn't load places. Please try again.");
     } finally {
       setSearchLoading(false);
     }
-  }, [api, city, reportError, searchQuery]);
+  }, [actorApi, city, reportError, searchQuery]);
 
   const value = useMemo(() => ({
     city, changeCity,

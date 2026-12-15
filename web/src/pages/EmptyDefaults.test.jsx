@@ -47,13 +47,13 @@ describe('a first visit', () => {
   });
 
   it('runs a search when a category chip is tapped', async () => {
-    const urls = api({ ...BASE, 'GET /hotspots/recommend': [200, [{ google_place_id: 'ChIJreal01', name: 'Real Cafe', types: 'cafe' }]] });
+    const urls = api({ ...BASE, 'GET /discover': [200, [{ google_place_id: 'ChIJreal01', name: 'Real Cafe', types: 'cafe' }]] });
     renderAt('/discover');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Coffee' }));
 
     expect(await screen.findByRole('heading', { name: 'Real Cafe' })).toBeTruthy();
     expect(screen.getByRole('searchbox').value).toBe('Coffee');
-    expect(urls.some((u) => u.includes('/hotspots/recommend?query=Coffee&city=cape-town'))).toBe(true);
+    expect(urls.some((u) => u.includes('/discover?q=Coffee&city=cape-town'))).toBe(true);
   });
 });

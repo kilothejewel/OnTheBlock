@@ -13,10 +13,10 @@ export function DiscoverPage() {
   const { savedHotspots, toggleSaveHotspot } = useLibrary();
   const requireSignIn = useRequireSignIn();
   const { noteEngagement } = useAccountPrompt();
-  // Discover's search asks Google, so it needs an account until #128 moves it to our own places list.
+  // Discover searches our own places catalogue (#128), so guests can search; saving needs an account.
   const searchNow = (query) => {
     noteEngagement();
-    requireSignIn((q) => planning.search(q), 'Create a free account to search places.')(query);
+    planning.search(query);
   };
   return (
     <DiscoverView

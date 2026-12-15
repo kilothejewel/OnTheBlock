@@ -274,6 +274,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover */
+        get: operations["discover_api_v1_discover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/city-requests": {
         parameters: {
             query?: never;
@@ -289,30 +306,6 @@ export interface paths {
          *     accounts and guests, at most 5 a day (UTC) per user.
          */
         post: operations["request_city_api_v1_city_requests_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/hotspots/recommend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Recommend Hotspots
-         * @description Search places in one of the supported cities with Google Places.
-         *
-         *     Rate limited to 20 requests/minute per client (each call hits Google Places).
-         *     Accounts only (a guest gets 401 account_required) until #128 moves Discover
-         *     to our catalogue; every search counts against the free Enterprise quota (#127).
-         */
-        get: operations["recommend_hotspots_api_v1_hotspots_recommend_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -868,6 +861,41 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * DiscoverPlace
+         * @description A Discover result (#128): our catalogue's fields only, no Google data.
+         */
+        DiscoverPlace: {
+            /** Place Id */
+            place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /** Area */
+            area?: string | null;
+            /**
+             * Types
+             * @default
+             */
+            types?: string;
+            /**
+             * Interests
+             * @default []
+             */
+            interests?: string[];
+            /** Price Level */
+            price_level?: number | null;
+            /** Maps Url */
+            maps_url: string;
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
         };
         /** ErrorEvent */
         ErrorEvent: {
@@ -1940,6 +1968,39 @@ export interface operations {
             };
         };
     };
+    discover_api_v1_discover_get: {
+        parameters: {
+            query: {
+                city?: "cape-town" | "johannesburg" | "durban" | "pretoria" | "stellenbosch" | "miami" | "london" | "tokyo";
+                q: string;
+                area?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverPlace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_city_api_v1_city_requests_post: {
         parameters: {
             query?: never;
@@ -1960,38 +2021,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityRequestOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    recommend_hotspots_api_v1_hotspots_recommend_get: {
-        parameters: {
-            query: {
-                query: string;
-                city?: "cape-town" | "johannesburg" | "durban" | "pretoria" | "stellenbosch" | "miami" | "london" | "tokyo";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HotspotCreate"][];
                 };
             };
             /** @description Validation Error */

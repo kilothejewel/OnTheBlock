@@ -4,30 +4,13 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-from app.core.cities import City
 from app.core.config import settings
 from app.core.http_client import get_http_client
 from app.core.observability import count_call
 from app.services.breaker import breaker
-from app.services.demo_places import demo_search
 
 PLACES_API = "https://places.googleapis.com/v1"
 
-# Only the fields we show. The field mask also decides which tier a call is billed at.
-SEARCH_FIELD_MASK = ",".join(
-    f"places.{field}"
-    for field in (
-        "id",
-        "displayName",
-        "formattedAddress",
-        "location",
-        "rating",
-        "userRatingCount",
-        "priceLevel",
-        "types",
-        "photos",
-    )
-)
 
 # Display details for saved Plans and places (#29): Place Details **Pro** SKU
 # fields only (5,000 free a month). Rating, hours and price are Enterprise,
@@ -56,16 +39,6 @@ class PlacesError(Exception):
     """A Google Places request failed."""
 
 
-class SearchQuotaReached(PlacesError):
-    """
-    The quota guard refused a Text Search with rating and price fields (#127).
-    Those fields bill at the Text Search Enterprise SKU (1,000 free a month),
-    so Google wasn't called.
-    """
-
-
-# Every Text Search that asks for more than place IDs counts here (#127).
-TEXT_SEARCH_ENTERPRISE = "google.text_search_enterprise"
 
 
 def parse_place(item: Dict[str, Any]) -> Dict[str, Any]:
@@ -90,9 +63,6 @@ class GooglePlacesService:
         # the live check of final Stops (#93) uses otb-live's (#44).
         self.api_key = settings.GOOGLE_DISPLAY_KEY or settings.GOOGLE_PLACES_API_KEY
         self.live_key = settings.GOOGLE_LIVE_KEY or settings.GOOGLE_PLACES_API_KEY
-        # place id -> first photo reference seen in a search, so showing a
-        # result's photo needs no extra details call
-        self._photo_refs: Dict[str, Dict[str, Any]] = {}
         # place id -> (expires at, photo url + credit)
         self._photo_urls: Dict[str, tuple] = {}
 
@@ -132,48 +102,6 @@ class GooglePlacesService:
         if response.status_code != 200:
             raise PlacesError(f"Google Places returned {response.status_code}: {response.text[:200]}")
         return response.json()
-
-    async def search_places(self, query: str, city: City) -> List[Dict[str, Any]]:
-        """
-        Search places in a city with Places API (New) Text Search, biased to the
-        city's area. Raises PlacesError if Google can't be reached or refuses,
-        and SearchQuotaReached (without calling Google) when the quota guard
-        says the free Enterprise searches are used up (#127).
-        """
-        from app.services.quota import quota
-
-        if not self.live:
-            return demo_search(city, query)
-        if not quota.take(TEXT_SEARCH_ENTERPRISE):
-            raise SearchQuotaReached(f"{TEXT_SEARCH_ENTERPRISE} at its limit")
-
-        (south, west), (north, east) = city.bounds
-        body = {
-            "textQuery": f"{query} in {city.name}",
-            # Only places inside the city's metro extent (app/data/cities.yaml).
-            "locationRestriction": {
-                "rectangle": {
-                    "low": {"latitude": south, "longitude": west},
-                    "high": {"latitude": north, "longitude": east},
-                }
-            },
-            "regionCode": city.country_code,
-            "languageCode": "en",
-            "pageSize": 20,
-        }
-        data = await self._request("POST", "places:searchText", field_mask=SEARCH_FIELD_MASK, json=body)
-
-        places = []
-        for item in data.get("places", []):
-            place = parse_place(item)
-            lat, lng = place["latitude"], place["longitude"]
-            if lat is not None and lng is not None and not city.contains(lat, lng):
-                continue  # an edge case Google can return just outside the rectangle
-            places.append(place)
-            photos = item.get("photos") or []
-            if item.get("id") and photos:
-                self._remember(self._photo_refs, item["id"], photos[0])
-        return places
 
     async def get_details(self, place_ids: List[str], db=None, pool: str = "users") -> List[Dict[str, Any]]:
         """
@@ -228,13 +156,11 @@ class GooglePlacesService:
 
         from app.services.quota import quota
 
-        photo = self._photo_refs.get(place_id)
-        if photo is None:
-            if not quota.take("google.details_pro", pool=pool):
-                return None
-            details = await self._request("GET", f"places/{place_id}", field_mask="photos")
-            photos = details.get("photos") or []
-            photo = photos[0] if photos else None
+        if not quota.take("google.details_pro", pool=pool):
+            return None
+        details = await self._request("GET", f"places/{place_id}", field_mask="photos")
+        photos = details.get("photos") or []
+        photo = photos[0] if photos else None
 
         result = None
         if photo and photo.get("name"):

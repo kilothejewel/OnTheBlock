@@ -144,7 +144,6 @@ class TestRateLimitsPerUser:
 @pytest.mark.parametrize("method, path", [
     ("POST", "/api/v1/chats"),
     ("POST", "/api/v1/chats/any-chat/messages"),
-    ("GET", "/api/v1/hotspots/recommend?query=cafes&city=cape-town"),
     ("GET", "/api/v1/places/ChIJabc123def456/photo"),
 ])
 def test_requests_with_no_token_never_reach_google_or_an_llm(client, outbound_http, method, path, monkeypatch):
@@ -182,7 +181,7 @@ def test_every_route_that_can_call_google_or_an_llm_needs_a_token():
     """Routes that reach Google or an LLM need an account or a guest session (#43, #125)."""
     from app.core.security import get_actor
 
-    costly = {"/api/v1/chats", "/api/v1/chats/{chat_id}/messages", "/api/v1/hotspots/recommend", "/api/v1/places/{place_id}/photo", "/api/v1/places"}
+    costly = {"/api/v1/chats", "/api/v1/chats/{chat_id}/messages", "/api/v1/places/{place_id}/photo", "/api/v1/places"}
     found = {path: d for path, _, d in api_routes() if path in costly}
     assert set(found) == costly  # the walk really sees them
     for path, dependencies in found.items():
@@ -192,7 +191,7 @@ def test_every_route_that_can_call_google_or_an_llm_needs_a_token():
 def test_trips_and_saved_places_are_for_accounts_only():
     from app.core.security import require_account
 
-    account_only = [(path, d) for path, _, d in api_routes() if path.startswith(("/api/v1/itineraries", "/api/v1/hotspots")) and path != "/api/v1/hotspots/recommend"]
+    account_only = [(path, d) for path, _, d in api_routes() if path.startswith(("/api/v1/itineraries", "/api/v1/hotspots"))]
     assert len(account_only) >= 6
     for path, dependencies in account_only:
         assert require_account in dependencies, path

@@ -149,7 +149,7 @@ class TestHiddenCities:
         assert "isn't open for planning yet" in resp.text
 
     def test_searching_a_hidden_city_is_refused(self, client, auth_headers, durban_hidden):
-        resp = client.get("/api/v1/hotspots/recommend?query=bunny%20chow&city=durban", headers=auth_headers)
+        resp = client.get("/api/v1/discover?q=bunny%20chow&city=durban", headers=auth_headers)
         assert resp.status_code == 422
 
     def test_a_saved_plan_in_a_hidden_city_still_opens(self, client, auth_headers, durban_hidden, seed_trip):

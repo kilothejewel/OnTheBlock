@@ -77,7 +77,7 @@ describe('a failure that can be retried', () => {
     const message = "Couldn't reach Google Places right now. Please try again.";
     api({
       ...BASE,
-      'GET /hotspots/recommend': [[503, { code: 'places_unavailable', retryable: true, message, detail: message }],
+      'GET /discover': [[503, { code: 'places_unavailable', retryable: true, message, detail: message }],
         [200, [{ google_place_id: 'ChIJreal01', name: 'Real Cafe', types: 'cafe' }]]],
     });
     renderAt('/discover');
