@@ -1135,6 +1135,7 @@
             "enum": [
               "looks_good",
               "cheaper",
+              "change_budget",
               "start_later",
               "swap_stop",
               "something_else"

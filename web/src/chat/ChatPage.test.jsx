@@ -85,6 +85,12 @@ describe('the chat planner', () => {
     expect(await screen.findByRole('heading', { name: 'Kirstenbosch' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Kloof Street House' })).toBeTruthy();
     expect(screen.getByText('≈R260–R390 of R1,000 per person')).toBeTruthy();
+    // the UI's total is the API's total (#104), split into places and transport
+    expect(screen.getByText('Places R300')).toBeTruthy();
+    expect(screen.getByText('Transport R90')).toBeTruthy();
+    expect(screen.getByText('R610 left')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'R200–R300' }));
+    expect(screen.getByText("Per person, based on what this kind of place usually costs.")).toBeTruthy();
     expect(screen.getByText(/E-hailing · 18 min · R60–R90/)).toBeTruthy();
     expect(screen.getByText('Happy with this plan, or want to change something?')).toBeTruthy();
     expect(screen.getAllByText('Google Maps').length).toBeGreaterThan(0);
@@ -95,6 +101,20 @@ describe('the chat planner', () => {
     const sent = calls.find((c) => c.key === 'POST /chats/chat-1/messages');
     expect(sent.auth).toBe(GUEST);
     expect(sent.body).toEqual({ content: 'R500 day of beaches and coffee' });
+  });
+
+  it('says transport is not confirmed, and the headroom is an upper bound, when prices are missing', async () => {
+    const unpriced = { mode: 'e_hailing', minutes: 21, cost_min: null, cost_max: null };
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, sse([
+      { type: 'brief', brief: { city: 'cape-town', budget_amount: 600, mode: 'day' }, missing: null },
+      { type: 'plan.stop', stop: STOP(1, 'Kirstenbosch', { cost_min: 110, cost_max: 110, travel_to_next: unpriced }) },
+      { type: 'plan.stop', stop: STOP(2, 'La Colombe', { cost_min: null, cost_max: null }) },
+      { type: 'plan.done', plan_version_id: 'pv-1', title: 'A day', total_min: 110, total_max: 110, currency: 'ZAR', notes: [] },
+    ]), 'text/event-stream'] });
+    renderAt('/chat/cape-town');
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    expect(await screen.findByText('Transport not confirmed')).toBeTruthy();
+    expect(screen.getByText('Up to R490 left')).toBeTruthy();
   });
 
   it('shows badges in sentence case, and leaves "not confirmed" off a Demo Plan', async () => {

@@ -503,7 +503,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "looks_good" | "cheaper" | "start_later" | "swap_stop" | "something_else";
+            action: "looks_good" | "cheaper" | "change_budget" | "start_later" | "swap_stop" | "something_else";
             /** Stop */
             stop?: number | null;
         };

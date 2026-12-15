@@ -9,7 +9,7 @@ import {
 import GoogleAttribution from '../components/GoogleAttribution';
 import { cityBySlug, useCities } from '../lib/cities';
 import { useAccountPrompt, usePlanning, useSession } from '../state/contexts';
-import { money, overBudget, range, total, totalLine } from './money';
+import { basisLabel, breakdown, closeToBudget, money, overBudget, range, total, totalLine } from './money';
 import type { Chip, Leg, Stop } from './types';
 import { type Action, type Line, type Source, chipMessage, useChat } from './useChat';
 
@@ -213,7 +213,7 @@ function StopCard({ stop, currency, demo = false }: { stop: Stop; currency: stri
             </a>
           )}
         </div>
-        {showBasis && <p className="stop__basis">Estimate per person, from: {stop.cost_basis.replaceAll('_', ' ')}</p>}
+        {showBasis && <p className="stop__basis">Per person, based on {basisLabel(stop.cost_basis)}.</p>}
         {stop.sources?.map((s) => (
           <p key={s.url} className="stop__source">Source: <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> ({s.licence})</p>
         ))}
@@ -351,6 +351,8 @@ export default function ChatPage() {
             <p className={`plan-panel__total ${overBudget(sum, budget) ? 'plan-panel__total--over' : ''}`}>
               {totalLine(sum, currency, budget)}{sum.max > 0 ? ' per person' : ''}
             </p>
+            {sum.max > 0 && <BudgetBar stops={chat.stops} budget={budget} currency={currency} />}
+            {closeToBudget(sum, budget, currency) && <p className="plan-panel__note">{closeToBudget(sum, budget, currency)}</p>}
             {chat.demo && <p className="chat-note">Demo: sample places, not checked live.</p>}
             <ol className="timeline">
               {chat.stops.map((stop) => (
@@ -368,6 +370,35 @@ export default function ChatPage() {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function BudgetBar({ stops, budget, currency }: { stops: Stop[]; budget: number | null; currency: string }) {
+  const parts = breakdown(stops, budget);
+  const legs = stops.flatMap((s) => (s.travel_to_next ? [s.travel_to_next] : []));
+  const unpricedLegs = legs.some((l) => l.cost_min == null || l.cost_max == null);
+  const unpriced = unpricedLegs || stops.some((s) => s.cost_min == null || s.cost_max == null);
+  const whole = Math.max(parts.stops + parts.transport + parts.left, 1);
+  const width = (n: number) => `${(n / whole) * 100}%`;
+  const words: Array<[string, string]> = [
+    ['stops', `Places ${money(parts.stops, currency)}`],
+    ['transport', parts.transport === 0 && unpricedLegs ? 'Transport not confirmed' : `Transport ${money(parts.transport, currency)}`],
+    ...(parts.over > 0 ? [['over', `${money(parts.over, currency)} over`] as [string, string]]
+      : budget ? [['left', `${unpriced ? 'Up to ' : ''}${money(parts.left, currency)} left`] as [string, string]] : []),
+  ];
+  return (
+    <div className="budget">
+      <div className="budget__bar" aria-hidden="true">
+        <span className="budget__part budget__part--stops" style={{ width: width(parts.stops) }} />
+        <span className="budget__part budget__part--transport" style={{ width: width(parts.transport) }} />
+        {parts.left > 0 && <span className="budget__part budget__part--left" style={{ width: width(parts.left) }} />}
+      </div>
+      <p className="budget__legend">
+        {words.map(([kind, text]) => (
+          <span key={kind} className={`budget__key budget__key--${kind}`}>{text}</span>
+        ))}
+      </p>
     </div>
   );
 }

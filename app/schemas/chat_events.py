@@ -27,7 +27,7 @@ class ChipIn(BaseModel):
 
 
 class ActionIn(BaseModel):
-    action: Literal["looks_good", "cheaper", "start_later", "swap_stop", "something_else"]
+    action: Literal["looks_good", "cheaper", "change_budget", "start_later", "swap_stop", "something_else"]
     stop: Optional[int] = Field(None, ge=1)
 
 

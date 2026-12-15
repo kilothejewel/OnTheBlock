@@ -1031,6 +1031,19 @@ body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + e
 .plan-panel__title { margin: 0; font-size: 20px; }
 .plan-panel__total { margin: 0; font-weight: 700; }
 .plan-panel__total--over { color: var(--danger); }
+.budget { display: grid; gap: 4px; }
+.budget__bar { display: flex; height: 8px; border-radius: var(--radius-full); overflow: hidden; background: var(--surface-3); }
+.budget__part { display: block; height: 100%; }
+.budget__part--stops { background: var(--accent-fill); }
+.budget__part--transport { background: var(--info); }
+.budget__part--left { background: var(--surface-3); }
+.budget__legend { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-2); }
+.budget__key { display: inline-flex; align-items: center; gap: 5px; }
+.budget__key::before { content: ''; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--surface-3); border: 1px solid var(--border-strong); }
+.budget__key--stops::before { background: var(--accent-fill); border-color: var(--accent-fill); }
+.budget__key--transport::before { background: var(--info); border-color: var(--info); }
+.budget__key--over { color: var(--danger); font-weight: 600; }
+.budget__key--over::before { background: var(--danger); border-color: var(--danger); }
 .plan-panel__note { margin: 0; font-size: 13px; color: var(--text-2); }
 .plan-panel__save { justify-self: start; }
 

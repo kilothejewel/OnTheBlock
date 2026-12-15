@@ -90,7 +90,7 @@ class TestReview:
     def test_a_plan_on_screen_always_asks_for_review(self):
         s = after_plan("planning")
         assert (s.kind, s.state, s.say) == ("review", "reviewing", REVIEW)
-        assert [c.label for c in s.chips] == ["Looks good", "Make it cheaper", "Start later", "Swap a stop", "Something else"]
+        assert [c.label for c in s.chips] == ["Looks good", "Make it cheaper", "Change budget", "Start later", "Swap a stop", "Something else"]
         assert after_plan("refining").state == "reviewing"  # the same after every change
 
     async def test_looks_good_confirms_and_guests_are_asked_to_sign_up(self):
@@ -109,6 +109,13 @@ class TestReview:
         assert s.kind == "ask" and [c.payload for c in s.chips] == [{"action": "swap_stop", "stop": n} for n in (1, 2, 3)]
         s = await step("reviewing", FULL, ReviewAction("swap_stop", stop=2))
         assert s.change == ChangeRequest(stops=[2], kind="swap")
+
+    async def test_change_budget_asks_for_an_amount_and_a_chip_re_plans(self):
+        s = await step("reviewing", FULL, ReviewAction("change_budget"))
+        assert (s.kind, s.state) == ("ask", "reviewing")
+        assert [c.label for c in s.chips] == ["R300", "R500", "R1,000", "R2,000", "Custom"]
+        s = await step("reviewing", FULL, ChipAnswer("budget_amount", 500))
+        assert (s.kind, s.state) == ("change", "refining") and s.brief_patch.budget_amount == 500
 
     async def test_something_else_waits_for_their_words(self):
         s = await step("reviewing", FULL, ReviewAction("something_else"))
