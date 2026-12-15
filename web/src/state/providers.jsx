@@ -14,10 +14,15 @@ function ToastProvider({ children }) {
   const [notification, setNotification] = useState(null);
   const timer = useRef(null);
 
-  const notify = useCallback((message, type = 'success') => {
+  // action: an optional { label, onClick } button, e.g. Undo; such a toast stays a little longer.
+  const notify = useCallback((message, type = 'success', action = null) => {
     clearTimeout(timer.current);
-    setNotification({ message, type });
-    timer.current = setTimeout(() => setNotification(null), 4000);
+    setNotification({ message, type, action });
+    timer.current = setTimeout(() => setNotification(null), action ? 7000 : 4000);
+  }, []);
+  const dismiss = useCallback(() => {
+    clearTimeout(timer.current);
+    setNotification(null);
   }, []);
 
   // A failed request. 401s are handled by the session (it signs out), and
@@ -32,7 +37,7 @@ function ToastProvider({ children }) {
     <ToastContext.Provider value={value}>
       <WakingBanner show={waking} />
       {children}
-      <Toast notification={notification} />
+      <Toast notification={notification} onDismiss={dismiss} />
     </ToastContext.Provider>
   );
 }
@@ -262,22 +267,48 @@ function LibraryProvider({ children }) {
   }, [token, notify]);
 
   // Favorites (#30) are keyed on our catalogue place, else the Google or Demo place ID.
+  const addFavourite = useCallback(async (place, keep = {}) => {
+    let added = await api('/me/favourites', { method: 'POST', body: { place_id: place.place_id ?? null, google_place_id: place.google_place_id ?? null } });
+    if (keep.note || keep.visited) {
+      added = await api(`/me/favourites/${encodeURIComponent(favouriteKey(added))}`, { method: 'PATCH', body: { note: keep.note ?? null, visited: Boolean(keep.visited) } });
+    }
+    // Keep a name we filled in from the details endpoint (an unmatched place has none of its own).
+    const shown = { ...added, name: added.name || place.name, address: added.address || place.address };
+    setSavedHotspots((prev) => [shown, ...prev.filter((h) => h.id !== shown.id)]);
+    return shown;
+  }, [api]);
+
+  // Removing asks nothing; the toast offers Undo, which brings back the note and Been here too (#175).
   const toggleSaveHotspot = useCallback(async (place) => {
     const saved = savedHotspots.find((h) => isSameFavourite(h, place));
     try {
       if (saved) {
         await api(`/me/favourites/${encodeURIComponent(favouriteKey(saved))}`, { method: 'DELETE' });
         setSavedHotspots((prev) => prev.filter((h) => h !== saved));
-        notify('Removed from Favorites.', 'info');
+        const undo = () => addFavourite(saved, saved).catch((err) => reportError(err, "Couldn't put that place back."));
+        notify(`Removed ${saved.name || 'that place'} from Favorites.`, 'info', { label: 'Undo', onClick: undo });
       } else {
-        const added = await api('/me/favourites', { method: 'POST', body: { place_id: place.place_id ?? null, google_place_id: place.google_place_id ?? null } });
-        setSavedHotspots((prev) => [added, ...prev.filter((h) => h.id !== added.id)]);
+        await addFavourite(place);
         notify(`Added ${place.name} to Favorites.`);
       }
     } catch (err) {
       reportError(err, saved ? "Couldn't remove that place." : "Couldn't save that place.");
     }
-  }, [api, notify, reportError, savedHotspots]);
+  }, [api, notify, reportError, savedHotspots, addFavourite]);
+
+  // A private note or Been here; shown straight away, put back if the save fails.
+  const updateFavourite = useCallback(async (fav, changes) => {
+    setSavedHotspots((prev) => prev.map((h) => (h.id === fav.id ? { ...h, ...changes } : h)));
+    try {
+      const updated = await api(`/me/favourites/${encodeURIComponent(favouriteKey(fav))}`, { method: 'PATCH', body: changes });
+      setSavedHotspots((prev) => prev.map((h) => (h.id === fav.id ? { ...h, note: updated.note, visited: updated.visited } : h)));
+      return true;
+    } catch (err) {
+      setSavedHotspots((prev) => prev.map((h) => (h.id === fav.id ? { ...h, note: fav.note, visited: fav.visited } : h)));
+      reportError(err, "Couldn't save that change.");
+      return false;
+    }
+  }, [api, reportError]);
 
   const addTrip = useCallback((trip) => setSavedItineraries((prev) => [trip, ...prev.filter((t) => t.id !== trip.id)]), []);
 
@@ -300,9 +331,10 @@ function LibraryProvider({ children }) {
     savedItineraries: signedIn ? savedItineraries : [],
     loaded: signedIn && loadedFor === token,
     toggleSaveHotspot,
+    updateFavourite,
     addTrip,
     deleteTrip,
-  }), [signedIn, savedHotspots, savedItineraries, loadedFor, token, toggleSaveHotspot, addTrip, deleteTrip]);
+  }), [signedIn, savedHotspots, savedItineraries, loadedFor, token, toggleSaveHotspot, updateFavourite, addTrip, deleteTrip]);
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }
 

@@ -1,4 +1,6 @@
-import { ArrowRight, History, Heart, MapPin, Sparkles, Compass } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { ArrowRight, Check, History, Heart, MapPin, Sparkles, Compass } from 'lucide-react';
 import PlacePhoto from './PlacePhoto';
 import PlaceCard from './PlaceCard';
 import { EmptyState } from './Feedback';
@@ -66,13 +68,24 @@ export function TripsView({ trips, onOpen, onPlan }) {
   );
 }
 
-export function SavedView({ places, onToggleSave, onDiscover }) {
+// Favorites (#175): grouped by city, each with a private note, Been here and Add to a plan.
+export function SavedView({ places, cities = [], onToggleSave, onUpdate, onDiscover }) {
+  const groups = [];
+  for (const place of places) {
+    const key = place.city || '';
+    let group = groups.find((g) => g.key === key);
+    if (!group) {
+      group = { key, name: cities.find((c) => c.slug === key)?.name || 'Other places', places: [] };
+      groups.push(group);
+    }
+    group.places.push(place);
+  }
   return (
     <>
       <section className="page-header">
         <span className="eyebrow">Favorites</span>
         <h1 className="page-title">Your favorite places</h1>
-        <p className="page-lede">Your shortlist. Add any of these to a day plan from the planner.</p>
+        <p className="page-lede">Your shortlist, with your own notes. Add any of these to a day plan.</p>
       </section>
 
       {places.length === 0 ? (
@@ -87,13 +100,61 @@ export function SavedView({ places, onToggleSave, onDiscover }) {
         >
           Tap the heart on any place in Discover and it will show up here.
         </EmptyState>
-      ) : (
-        <div className="grid">
-          {places.map((place) => (
-            <PlaceCard key={place.id} place={place} isSaved onToggleSave={onToggleSave} />
-          ))}
-        </div>
-      )}
+      ) : groups.map((group) => (
+        <section key={group.key || 'other'} className="favourites-group" aria-labelledby={`fav-city-${group.key || 'other'}`}>
+          {groups.length > 1 && <h2 id={`fav-city-${group.key || 'other'}`} className="section-title">{group.name}</h2>}
+          <div className="grid">
+            {group.places.map((place) => (
+              <PlaceCard key={place.id} place={place} isSaved onToggleSave={onToggleSave}>
+                <FavouriteExtras place={place} onUpdate={onUpdate} />
+              </PlaceCard>
+            ))}
+          </div>
+        </section>
+      ))}
     </>
+  );
+}
+
+function FavouriteExtras({ place, onUpdate }) {
+  const [note, setNote] = useState(place.note || '');
+  const [savedNote, setSavedNote] = useState(place.note || '');
+  if ((place.note || '') !== savedNote) {  // changed elsewhere (an Undo, a failed save)
+    setSavedNote(place.note || '');
+    setNote(place.note || '');
+  }
+  const noteId = `fav-note-${place.id}`;
+  const saveNote = () => {
+    if (note.trim() !== savedNote.trim()) onUpdate(place, { note: note.trim() });
+  };
+  return (
+    <div className="favourite-extras">
+      <label htmlFor={noteId} className="favourite-extras__label">Private note</label>
+      <textarea
+        id={noteId}
+        className="input favourite-extras__note"
+        rows={2}
+        maxLength={500}
+        value={note}
+        placeholder="Only you see this"
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={saveNote}
+      />
+      <div className="favourite-extras__actions">
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={Boolean(place.visited)}
+          onClick={() => onUpdate(place, { visited: !place.visited })}
+        >
+          <Check size={14} aria-hidden="true" /> Been here
+        </button>
+        {place.city && place.name && (
+          <Link className="btn btn--ghost btn--sm" to={`/plan/${place.city}?add=${encodeURIComponent(place.name)}`}>
+            <Sparkles size={14} aria-hidden="true" /> Add to a plan
+          </Link>
+        )}
+      </div>
+    </div>
   );
 }

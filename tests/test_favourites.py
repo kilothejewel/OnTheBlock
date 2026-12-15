@@ -123,3 +123,14 @@ def test_the_old_hotspots_routes_still_work_as_an_alias(client, auth_headers, tr
     assert client.delete("/api/v1/hotspots/ChIJtruth0000001", headers=auth_headers).status_code == 204
     assert client.get(FAVS, headers=auth_headers).json() == []
     assert client.delete("/api/v1/hotspots/ChIJtruth0000001", headers=auth_headers).status_code == 404
+
+
+def test_a_favourite_shows_our_per_person_estimate(client, auth_headers, db_session):
+    garden = Place(city="cape-town", name="Kirstenbosch National Botanical Garden", lat=-33.99, lng=18.43,
+                   area_id="kirstenbosch", categories=["botanical_garden"], interests=["nature"])
+    db_session.add(garden)
+    db_session.commit()
+
+    body = client.post(FAVS, json={"place_id": garden.id}, headers=auth_headers).json()
+
+    assert (body["price_min"], body["price_max"], body["currency"]) == (110, 110, "ZAR")  # the sourced fee

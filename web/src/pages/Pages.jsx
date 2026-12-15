@@ -7,6 +7,7 @@ import TripView from '../components/TripView';
 import { SavedView, TripsView } from '../components/CollectionViews';
 import { useAccountPrompt, useLibrary, usePlanning, useSession } from '../state/contexts';
 import { useRequireSignIn } from '../state/useRequireSignIn';
+import { useCities } from '../lib/cities';
 
 export function DiscoverPage() {
   const planning = usePlanning();
@@ -93,9 +94,13 @@ export function TripPage() {
 }
 
 export function SavedPage() {
-  const { savedHotspots, toggleSaveHotspot } = useLibrary();
+  const { savedHotspots, toggleSaveHotspot, updateFavourite } = useLibrary();
+  const cities = useCities();
   const navigate = useNavigate();
-  return <SavedView places={savedHotspots} onToggleSave={toggleSaveHotspot} onDiscover={() => navigate('/discover')} />;
+  return (
+    <SavedView places={savedHotspots} cities={cities} onToggleSave={toggleSaveHotspot} onUpdate={updateFavourite}
+      onDiscover={() => navigate('/discover')} />
+  );
 }
 
 export function NotFoundPage() {

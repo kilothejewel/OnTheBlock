@@ -599,6 +599,13 @@ a.sr-only:focus {
 .toast--warning .toast__icon { color: #fbbf24; }
 .toast--error .toast__icon { color: #ff8a80; }
 .toast--info .toast__icon { color: #93c5fd; }
+.toast__action {
+  margin-left: 4px; padding: 6px 10px; min-height: 32px;
+  border: 1px solid currentColor; border-radius: var(--radius-sm, 8px);
+  background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+}
+.toast__action:hover { background: rgba(255, 255, 255, 0.12); }
+.toast__action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 /* Empty state */
 .empty {
@@ -1013,3 +1020,11 @@ a.sr-only:focus {
 .delete-account__form { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
 .delete-account__confirm { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 .delete-account__confirm input { width: 18px; height: 18px; }
+
+/* Favorites (#175): grouped by city, with a private note and Been here */
+.favourites-group + .favourites-group { margin-top: 32px; }
+.favourites-group .section-title { margin-bottom: 12px; }
+.favourite-extras { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.favourite-extras__label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.favourite-extras__note { min-height: 0; padding: 8px 10px; resize: vertical; font-size: 14px; line-height: 20px; }
+.favourite-extras__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

@@ -14,8 +14,10 @@ from app.models.favourite import Favourite
 from app.models.place import Place
 from app.models.user import User
 from app.services.areas import areas_for
+from app.services.costs import BAND_SLOTS, estimate_stop
 from app.services.demo_places import demo_places
 from app.services.discover import maps_url
+from app.services.interests import INTERESTS
 
 DEMO_ID = re.compile(r"mock_(.+)_(\d+)")
 
@@ -106,6 +108,11 @@ def views(db: Session, favourites: List[Favourite]) -> List[Dict[str, Any]]:
                 types=", ".join(str(c) for c in (place.categories or [])[:3]), interests=list(place.interests or []),
                 maps_url=maps_url(place.name, city, place.google_place_id),
             )
+            cost = estimate_stop({"google_place_id": place.google_place_id, "name": place.name, "area": place.area_id,
+                                  "categories": place.categories or []},
+                                 _slot_for(place.interests or []), city)
+            if cost.known:
+                view.update(price_min=cost.min, price_max=cost.max, currency=city.currency)
         elif demo is not None and city is not None:
             view.update(
                 name=demo["name"], address=demo["address"], types=demo["types"], price_level=demo["price_level"],
@@ -113,6 +120,17 @@ def views(db: Session, favourites: List[Favourite]) -> List[Dict[str, Any]]:
             )
         out.append(view)
     return out
+
+
+def _slot_for(interests: List[str]) -> str:
+    """The Slot kind a place would most likely fill, for its cost band: coffee, a meal, or an activity."""
+    if "coffee" in interests:
+        return "coffee"
+    for key in interests:
+        for kind in getattr(INTERESTS.get(key), "slot_kinds", []):
+            if kind in BAND_SLOTS:
+                return kind
+    return "activity"
 
 
 def _demo_place(place_id: Optional[str]) -> Optional[Dict[str, Any]]:

@@ -1,7 +1,7 @@
 // The chat planner page (#103): chat on one side, the live Plan on the other.
 // On a phone the chat comes first and the Plan is a bottom sheet that opens when it's ready.
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
 import {
   Car, CarTaxiFront, ChevronDown, ChevronUp, ExternalLink, Footprints, Globe, MapPin, MessageCircleQuestion, Phone, RotateCcw,
   Send, Sparkles, TriangleAlert,
@@ -231,7 +231,12 @@ export default function ChatPage() {
   const { ensureGuest, signedIn, api } = useSession();
   const { addTrip } = useLibrary();
   const { requireAccount, noteEngagement } = useAccountPrompt();
-  const [text, setText] = useState('');
+  // "Add to a plan" from Favorites (#175) opens here with the place in the box, ready to send.
+  const [searchParams] = useSearchParams();
+  const [text, setText] = useState(() => {
+    const add = searchParams.get('add')?.trim().slice(0, 80);
+    return add ? `Include ${add} in my plan` : '';
+  });
   const [sheetOpen, setSheetOpen] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);

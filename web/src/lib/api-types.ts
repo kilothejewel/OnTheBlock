@@ -1045,6 +1045,12 @@ export interface components {
             interests?: string[];
             /** Price Level */
             price_level?: number | null;
+            /** Price Min */
+            price_min?: number | null;
+            /** Price Max */
+            price_max?: number | null;
+            /** Currency */
+            currency?: string | null;
             /** Maps Url */
             maps_url?: string | null;
             /**

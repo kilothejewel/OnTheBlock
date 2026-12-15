@@ -41,5 +41,8 @@ class FavouriteOut(BaseModel):
     types: str = ""
     interests: List[str] = []
     price_level: Optional[int] = None  # Demo places only
+    price_min: Optional[int] = None  # our per-person estimate, from app/data/costs (catalogue places)
+    price_max: Optional[int] = None
+    currency: Optional[str] = None
     maps_url: Optional[str] = None
     demo: bool = False
