@@ -11,6 +11,7 @@ from app.core.rate_limit import limiter
 from app.core.security import (
     ACCESS_TOKEN_TYPE,
     create_access_token,
+    effective_role,
     create_guest_token,
     get_actor,
     get_password_hash,
@@ -158,9 +159,9 @@ async def create_guest_session(request: Request, body: Optional[GuestRequest] = 
 
 
 @router.get("/me", response_model=UserResponse)
-def read_current_user(current_user: User = Depends(get_actor)) -> User:
-    """Return the signed-in user's profile, or a guest's (no email or username)."""
-    return current_user
+def read_current_user(current_user: User = Depends(get_actor)) -> UserResponse:
+    """Return the signed-in user's profile, or a guest's (no email or username), with their role."""
+    return UserResponse.model_validate(current_user).model_copy(update={"role": effective_role(current_user)})
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

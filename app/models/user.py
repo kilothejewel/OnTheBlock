@@ -15,6 +15,8 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     # Someone using the app without an account, with their own guest session (#125).
     is_guest = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    # Who may use /admin (#176): user, moderator or admin. Grant with python -m app.admin.
+    role = Column(String(20), nullable=False, default="user", server_default="user")
     last_seen_at = Column(DateTime, nullable=True)  # guests idle for 30 days are removed
     # Legacy Supabase identifier; retained (nullable) for backwards compatibility,
     # no longer populated now that auth is handled locally via JWT.
@@ -29,5 +31,6 @@ class User(Base):
             "is_guest OR (email IS NOT NULL AND username IS NOT NULL AND hashed_password IS NOT NULL)",
             name="ck_users_account_has_credentials",
         ),
+        CheckConstraint("role IN ('user', 'moderator', 'admin')", name="ck_users_role"),
     )
     chats = relationship("Chat", back_populates="user", cascade="all, delete-orphan")

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -26,6 +26,7 @@ class UserResponse(BaseModel):
     username: Optional[str] = None  # empty for a guest
     email: Optional[EmailStr] = None
     is_guest: bool = False
+    role: Literal["user", "moderator", "admin"] = "user"  # who may use /admin (#176)
     created_at: datetime
 
     model_config = {"from_attributes": True}

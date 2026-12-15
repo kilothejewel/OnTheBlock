@@ -11,8 +11,91 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin Status */
+        /**
+         * Admin Status
+         * @description Today's Plans against the cap, quota used per resource, and the circuit breakers. No user data.
+         */
         get: operations["admin_status_api_v1_admin_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/city-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * City Demand
+         * @description Requested cities, most asked for first.
+         */
+        get: operations["city_demand_api_v1_admin_city_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Users
+         * @description Accounts (not guests), newest first, at most 50.
+         */
+        get: operations["find_users_api_v1_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Role
+         * @description Give an account a role. Admins can't change their own, so the last admin can't lock everyone out.
+         */
+        patch: operations["change_role_api_v1_admin_users__user_id__role_patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit Log
+         * @description The newest admin writes first.
+         */
+        get: operations["audit_log_api_v1_admin_audit_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -140,7 +223,7 @@ export interface paths {
         };
         /**
          * Read Current User
-         * @description Return the signed-in user's profile, or a guest's (no email or username).
+         * @description Return the signed-in user's profile, or a guest's (no email or username), with their role.
          */
         get: operations["read_current_user_api_v1_auth_me_get"];
         put?: never;
@@ -599,6 +682,25 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** AdminUser */
+        AdminUser: {
+            /** Id */
+            id: number;
+            /** Username */
+            username?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "moderator" | "admin";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** AnswerEvent */
         AnswerEvent: {
             /**
@@ -658,6 +760,34 @@ export interface components {
             aliases: string[];
             /** Reviewed */
             reviewed: boolean;
+        };
+        /** AuditEntry */
+        AuditEntry: {
+            /** Id */
+            id: number;
+            /** Actor Id */
+            actor_id?: number | null;
+            /** Actor */
+            actor?: string | null;
+            /** Action */
+            action: string;
+            /** Target Type */
+            target_type: string;
+            /** Target Id */
+            target_id?: string | null;
+            /** Before */
+            before?: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * Brief
@@ -937,6 +1067,20 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /** CityDemand */
+        CityDemand: {
+            /** City */
+            city: string;
+            /** Requests */
+            requests: number;
+            /** People */
+            people: number;
+            /**
+             * Latest
+             * Format: date-time
+             */
+            latest: string;
         };
         /** CityOut */
         CityOut: {
@@ -1443,6 +1587,14 @@ export interface components {
             /** Version Id */
             version_id: string;
         };
+        /** RoleChange */
+        RoleChange: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "moderator" | "admin";
+        };
         /**
          * SavedStop
          * @description A Stop read back from a saved Plan. Plans saved before Stops were typed can
@@ -1711,6 +1863,12 @@ export interface components {
              */
             is_guest?: boolean;
             /**
+             * Role
+             * @default user
+             * @enum {string}
+             */
+            role?: "user" | "moderator" | "admin";
+            /**
              * Created At
              * Format: date-time
              */
@@ -1756,6 +1914,125 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    city_demand_api_v1_admin_city_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityDemand"][];
+                };
+            };
+        };
+    };
+    find_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: {
+                /** @description Part of a username or email */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_role_api_v1_admin_users__user_id__role_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_log_api_v1_admin_audit_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

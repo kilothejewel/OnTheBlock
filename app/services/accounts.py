@@ -15,6 +15,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.chat import Chat, PlanTrace, UnansweredQuestion
+from app.models.audit_log import AuditLog
 from app.models.city_request import CityRequest
 from app.models.favourite import Favourite
 from app.models.plan_quota import PlanQuotaUsage
@@ -28,6 +29,7 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(delete(PlanTrace).where(PlanTrace.chat_id.in_(chat_ids)))
     db.execute(delete(PlanQuotaUsage).where(PlanQuotaUsage.user_id == user.id))
     db.execute(update(CityRequest).where(CityRequest.user_id == user.id).values(user_id=None))
+    db.execute(update(AuditLog).where(AuditLog.actor_id == user.id).values(actor_id=None))
     db.execute(delete(Favourite).where(Favourite.user_id == user.id))
     db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
     db.delete(user)  # chats, their versions and messages, and saved Plans go with it (ORM cascades)

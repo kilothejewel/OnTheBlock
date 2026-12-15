@@ -169,7 +169,7 @@ STATUS = "/api/v1/admin/status"
 def test_admin_status_is_for_admins_only(client, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "ADMIN_EMAILS", ["boss@example.com"])
     assert client.get(STATUS).status_code in (401, 403)
-    assert client.get(STATUS, headers=guest_headers(client)).status_code == 401
+    assert client.get(STATUS, headers=guest_headers(client)).status_code == 403
     assert client.get(STATUS, headers=auth_headers).status_code == 403
 
 

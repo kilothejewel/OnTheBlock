@@ -139,12 +139,43 @@ async def require_account(actor: User = Depends(get_actor)) -> User:
     return actor
 
 
-async def require_admin(account: User = Depends(require_account)) -> User:
-    """Admins only (#115): an account whose email is in OTB_ADMIN_EMAILS. Anyone else gets 403."""
+# Who may use /admin (#176), lowest first: each role can do what the ones before it can.
+ROLES = ("user", "moderator", "admin")
+
+
+def effective_role(user: Optional[User]) -> str:
+    """
+    The user's role. Guests are always "user". An account whose email is in
+    OTB_ADMIN_EMAILS is an admin even before a role is granted, so the
+    first admin can sign in and grant the others.
+    """
+    if user is None or user.is_guest:
+        return "user"
     admins = {email.strip().lower() for email in settings.ADMIN_EMAILS if email.strip()}
-    if not account.email or account.email.lower() not in admins:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admins only")
-    return account
+    if user.email and user.email.lower() in admins:
+        return "admin"
+    return user.role if user.role in ROLES else "user"
+
+
+def require_role(minimum: str):
+    """
+    A dependency for admin routes (#176): the actor must have `minimum` or a
+    higher role. Users and guests get 403; no token at all gets 401.
+    """
+    if minimum not in ROLES:
+        raise ValueError(f"unknown role {minimum!r}")
+
+    async def check(actor: User = Depends(get_actor)) -> User:
+        if ROLES.index(effective_role(actor)) < ROLES.index(minimum):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed")
+        return actor
+
+    check.__name__ = f"require_{minimum}"
+    return check
+
+
+require_moderator = require_role("moderator")
+require_admin = require_role("admin")
 
 
 async def optional_actor(

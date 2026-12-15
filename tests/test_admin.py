@@ -1,0 +1,159 @@
+"""Admin roles, the role guard and the audit log (#176)."""
+
+import re
+
+import pytest
+from fastapi.routing import APIRoute
+
+from app import admin as admin_cli
+from app.core.config import settings
+from app.models.audit_log import AuditLog
+from app.models.user import User
+from app.routers.admin import router as admin_router
+from tests.test_chats import guest_headers
+
+API = "/api/v1"
+
+# A valid request for every admin route, so a 403 can't hide behind a 422.
+SAMPLE_BODIES = {"/admin/users/{user_id}/role": {"role": "moderator"}}
+ADMIN_ROUTES = [
+    (method, route.path)
+    for route in admin_router.routes
+    if isinstance(route, APIRoute)
+    for method in sorted(route.methods)
+]
+WRITE_ROUTES = [(m, p) for m, p in ADMIN_ROUTES if m != "GET"]
+
+
+def call(client, method, path, headers=None, target_id=1):
+    url = API + re.sub(r"\{[^}]+\}", str(target_id), path)
+    return client.request(method, url, headers=headers or {}, json=SAMPLE_BODIES.get(path))
+
+
+def account(client, name):
+    resp = client.post(f"{API}/auth/register", json={"email": f"{name}@example.com", "username": name, "password": "supersecret123"})
+    assert resp.status_code == 201, resp.text
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
+
+def set_role(db, name, role):
+    user = db.query(User).filter_by(username=name).one()
+    user.role = role
+    db.commit()
+    return user
+
+
+def test_the_admin_router_has_routes():
+    assert ("GET", "/admin/status") in ADMIN_ROUTES and WRITE_ROUTES
+
+
+@pytest.mark.parametrize("method,path", ADMIN_ROUTES)
+def test_users_and_guests_get_403_on_every_admin_route(client, auth_headers, method, path):
+    assert call(client, method, path, auth_headers).status_code == 403
+    assert call(client, method, path, guest_headers(client)).status_code == 403
+    assert call(client, method, path).status_code == 401
+
+
+@pytest.mark.parametrize("method,path", WRITE_ROUTES)
+def test_every_admin_write_leaves_an_audit_row(client, db_session, method, path):
+    admin = account(client, "boss")
+    set_role(db_session, "boss", "admin")
+    account(client, "other")
+    target = db_session.query(User).filter_by(username="other").one()
+
+    resp = call(client, method, path, admin, target_id=target.id)
+
+    assert resp.status_code < 300, resp.text
+    rows = db_session.query(AuditLog).all()
+    assert len(rows) == 1
+    assert rows[0].actor_id == db_session.query(User).filter_by(username="boss").one().id
+    assert rows[0].target_id == str(target.id)
+
+
+def test_moderators_read_status_and_demand_but_not_users_or_audit(client, db_session):
+    mod = account(client, "mod")
+    set_role(db_session, "mod", "moderator")
+    assert client.get(f"{API}/admin/status", headers=mod).status_code == 200
+    assert client.get(f"{API}/admin/city-requests", headers=mod).status_code == 200
+    assert client.get(f"{API}/admin/users", headers=mod).status_code == 403
+    assert client.get(f"{API}/admin/audit", headers=mod).status_code == 403
+
+
+def test_an_admin_changes_a_role_and_the_audit_log_shows_it(client, db_session):
+    admin = account(client, "boss")
+    set_role(db_session, "boss", "admin")
+    account(client, "cam")
+    cam = db_session.query(User).filter_by(username="cam").one()
+
+    found = client.get(f"{API}/admin/users", params={"q": "CAM"}, headers=admin).json()
+    assert [u["username"] for u in found] == ["cam"] and found[0]["role"] == "user"
+
+    changed = client.patch(f"{API}/admin/users/{cam.id}/role", json={"role": "moderator"}, headers=admin)
+    assert changed.json()["role"] == "moderator"
+
+    (entry,) = client.get(f"{API}/admin/audit", headers=admin).json()
+    assert entry["actor"] == "boss" and entry["action"] == "user.role"
+    assert entry["before"] == {"role": "user"} and entry["after"] == {"role": "moderator"}
+
+
+def test_setting_the_same_role_writes_nothing(client, db_session):
+    admin = account(client, "boss")
+    set_role(db_session, "boss", "admin")
+    account(client, "cam")
+    cam = db_session.query(User).filter_by(username="cam").one()
+    assert client.patch(f"{API}/admin/users/{cam.id}/role", json={"role": "user"}, headers=admin).status_code == 200
+    assert db_session.query(AuditLog).count() == 0
+
+
+def test_admins_cannot_change_their_own_role_or_a_guests(client, db_session):
+    admin = account(client, "boss")
+    boss = set_role(db_session, "boss", "admin")
+    assert client.patch(f"{API}/admin/users/{boss.id}/role", json={"role": "user"}, headers=admin).status_code == 409
+    client.get(f"{API}/auth/me", headers=guest_headers(client))
+    guest = db_session.query(User).filter_by(is_guest=True).first()
+    assert client.patch(f"{API}/admin/users/{guest.id}/role", json={"role": "admin"}, headers=admin).status_code == 404
+    assert client.patch(f"{API}/admin/users/{boss.id}/role", json={"role": "owner"}, headers=admin).status_code == 422
+
+
+def test_an_email_in_admin_emails_is_an_admin(client, auth_headers, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_EMAILS", ["Tester@Example.com"])
+    assert client.get(f"{API}/admin/users", headers=auth_headers).status_code == 200
+    assert client.get(f"{API}/auth/me", headers=auth_headers).json()["role"] == "admin"
+
+
+def test_me_shows_the_role(client, auth_headers, db_session):
+    assert client.get(f"{API}/auth/me", headers=auth_headers).json()["role"] == "user"
+    assert client.get(f"{API}/auth/me", headers=guest_headers(client)).json()["role"] == "user"
+    set_role(db_session, "tester", "moderator")
+    assert client.get(f"{API}/auth/me", headers=auth_headers).json()["role"] == "moderator"
+
+
+def test_the_grant_command_sets_a_role_and_audits_it(client, auth_headers, db_session):
+    assert admin_cli.grant("TESTER@example.com", "moderator", db=db_session) == "tester: user -> moderator"
+    assert admin_cli.grant("tester@example.com", "moderator", db=db_session) == "tester is already moderator"
+    (row,) = db_session.query(AuditLog).all()
+    assert row.actor_id is None and row.after == {"role": "moderator"}
+    with pytest.raises(LookupError):
+        admin_cli.grant("nobody@example.com", "admin", db=db_session)
+    with pytest.raises(ValueError):
+        admin_cli.grant("tester@example.com", "owner", db=db_session)
+
+
+def test_the_grant_command_checks_its_arguments(capsys):
+    assert admin_cli.main(["grant", "x@example.com"]) == 2
+    assert "usage" in capsys.readouterr().err
+
+
+def test_deleting_an_admin_keeps_their_audit_rows(client, db_session):
+    admin = account(client, "boss")
+    set_role(db_session, "boss", "admin")
+    account(client, "cam")
+    cam = db_session.query(User).filter_by(username="cam").one()
+    client.patch(f"{API}/admin/users/{cam.id}/role", json={"role": "moderator"}, headers=admin)
+
+    resp = client.request("DELETE", f"{API}/auth/me", headers=admin, json={"password": "supersecret123"})
+
+    assert resp.status_code == 204
+    db_session.expire_all()
+    (row,) = db_session.query(AuditLog).all()
+    assert row.actor_id is None
