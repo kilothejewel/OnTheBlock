@@ -27,7 +27,7 @@ export default function AuthPage({ mode }) {
     e.preventDefault();
     const result = await auth.submit(mode, guestToken);
     if (!result) return;
-    signIn(result.jwt, result.name);
+    signIn(result.jwt, result.name, result.refresh);
     notify(isRegister ? `Welcome to On the Block, ${result.name}!` : `Welcome back, ${result.name}!`, 'success');
     navigate(returnPath(location), { replace: true });
   };

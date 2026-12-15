@@ -15,7 +15,7 @@ export function useAuthSubmit() {
   /**
    * @param {'login' | 'register'} mode
    * @param {string} [guestToken]
-   * @returns {Promise<{ jwt: string, name: string } | null>} null when it failed (error is set)
+   * @returns {Promise<{ jwt: string, name: string, refresh: string } | null>} null when it failed (error is set)
    */
   const submit = async (mode, guestToken) => {
     setError('');
@@ -35,7 +35,7 @@ export function useAuthSubmit() {
 
     setLoading(true);
     try {
-      const { access_token: jwt } = await apiFetch(isRegister ? '/auth/register' : '/auth/login', {
+      const { access_token: jwt, refresh_token: refresh = '' } = await apiFetch(isRegister ? '/auth/register' : '/auth/login', {
         method: 'POST', body: payload, token: guestToken || undefined,
       });
       let name = isRegister ? payload.username : payload.identifier;
@@ -45,7 +45,7 @@ export function useAuthSubmit() {
       } catch {
         // non-fatal: fall back to the value entered
       }
-      return { jwt, name };
+      return { jwt, name, refresh };
     } catch (err) {
       setError(err.message || 'Please check your details and try again.');
       return null;

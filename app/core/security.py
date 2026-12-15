@@ -36,13 +36,15 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
+ACCESS_TOKEN_TYPE = "access"
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create a signed JWT access token from the given claims."""
+    """Create a signed JWT access token from the given claims (15 minutes for an account, #50)."""
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (
-        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    )
-    to_encode.update({"exp": expire})
+    now = datetime.now(timezone.utc)
+    expire = now + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
+    to_encode.update({"exp": expire, "iat": now})
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
@@ -100,6 +102,9 @@ def resolve_token(token: str, db: Session) -> Optional[User]:
         return None
     user = db.query(User).filter(User.id == int(claims["sub"])).first()
     if user is None:
+        return None
+    # An account's token says type "access"; one minted before #50 says nothing and runs out within 24 h.
+    if claims.get("type") not in (None, ACCESS_TOKEN_TYPE):
         return None
     is_guest_token = claims.get("typ") == GUEST_TOKEN_TYPE
     if is_guest_token != bool(user.is_guest):

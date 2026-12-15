@@ -16,7 +16,7 @@ function useRequired(context, name) {
 
 // notify(message, type) shows a toast; reportError(err, fallback) shows a failed request.
 export const useToast = () => useRequired(ToastContext, 'useToast');
-// token, username, signedIn, guestToken, signIn(jwt, name), signOut(), api(path, options),
+// token, username, signedIn, guestToken, signIn(jwt, name, refreshToken), signOut(), api(path, options),
 // actorApi(path, options): like api, but starts a guest session first when there's no account (#125)
 export const useSession = () => useRequired(SessionContext, 'useSession');
 // The signed-in user's Saved places and Trips.

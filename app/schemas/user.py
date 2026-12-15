@@ -34,5 +34,7 @@ class UserResponse(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    refresh_token: Optional[str] = None  # accounts only (#50): send to /auth/refresh for a new pair
+    expires_in: Optional[int] = None  # seconds the access token lasts
     is_guest: bool = False
     claimed_chats: int = 0  # chats kept from a guest session on sign-up or log-in (#125)

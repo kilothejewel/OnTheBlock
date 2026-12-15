@@ -149,7 +149,9 @@ class Settings(BaseSettings):
     #Auth / JWT Settings
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15  # an account's access token; refresh tokens keep the session (#50)
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30  # sliding: each rotation starts a fresh 30 days
+    REFRESH_REUSE_GRACE_SECONDS: int = 30  # a just-rotated token still works this long (lost responses, two tabs)
 
     #CORS Settings
     # Comma-separated list of origins allowed to call the API from a browser,
