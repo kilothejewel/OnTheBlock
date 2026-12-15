@@ -90,7 +90,7 @@ export function SavedView({ places, onToggleSave, onDiscover }) {
       ) : (
         <div className="grid">
           {places.map((place) => (
-            <PlaceCard key={place.google_place_id || place.id} place={place} isSaved onToggleSave={onToggleSave} />
+            <PlaceCard key={place.id} place={place} isSaved onToggleSave={onToggleSave} />
           ))}
         </div>
       )}

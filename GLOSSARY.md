@@ -67,7 +67,7 @@ A real venue or landmark in a city, as known to Google Places.
 _Avoid_: Spot, venue, location
 
 **Favorite**:
-A Place a user has chosen to keep, with an optional private note and a Been here mark (called a Saved place until Dec 2026). In code: `favourite` for the API, `hotspot` in the old tables.
+A Place a user has chosen to keep, with an optional private note and a Been here mark (called a Saved place until Dec 2026). In code: `favourite` (table `favourites`, `/me/favourites`); `/hotspots` is a deprecated alias.
 _Avoid_: Saved place, Hotspot
 
 ## Access

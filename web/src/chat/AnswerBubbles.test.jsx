@@ -37,7 +37,7 @@ function fakeApi(stream) {
     const key = `${init.method || 'GET'} ${new URL(url).pathname.replace('/api/v1', '')}`;
     calls.push({ key, body: init.body ? JSON.parse(init.body) : undefined });
     const routes = {
-      'GET /cities': [200, CITIES], 'GET /hotspots/': [200, []], 'GET /itineraries/': [200, []],
+      'GET /cities': [200, CITIES], 'GET /me/favourites': [200, []], 'GET /itineraries/': [200, []],
       'POST /auth/guest': [201, { access_token: GUEST, token_type: 'bearer', is_guest: true }],
       'POST /chats': [201, CHAT],
       'POST /chats/chat-1/messages': [200, stream, 'text/event-stream'],

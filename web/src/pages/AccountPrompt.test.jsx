@@ -47,7 +47,7 @@ function fakeApi(routes) {
 
 const BASE = {
   'GET /cities': [200, CITIES],
-  'GET /hotspots/': [200, []],
+  'GET /me/favourites': [200, []],
   'GET /itineraries/': [200, []],
   'POST /auth/guest': [201, { access_token: GUEST, token_type: 'bearer', is_guest: true }],
   'POST /auth/register': [201, { access_token: ACCOUNT, token_type: 'bearer' }],
@@ -66,7 +66,8 @@ async function planADay(text = 'A R500 day with good food') {
   fireEvent.change(box, { target: { value: text } });
   fireEvent.submit(box.closest('form'));
 }
-const planShown = () => screen.findByRole('heading', { name: 'Test Bistro' });
+// Sign-up, then the retried message: allow for a loaded machine running every test file at once.
+const planShown = () => screen.findByRole('heading', { name: 'Test Bistro' }, { timeout: 3000 });
 
 function signUp(dialog) {
   fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 't@example.com' } });

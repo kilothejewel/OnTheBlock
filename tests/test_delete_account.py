@@ -2,7 +2,7 @@
 
 from app.models.chat import Chat, ChatMessage, PlanTrace, PlanVersion, UnansweredQuestion
 from app.models.city_request import CityRequest
-from app.models.hotspot import Hotspot, user_hotspots
+from app.models.favourite import Favourite
 from app.models.itinerary import Itinerary
 from app.models.plan_quota import PlanQuotaUsage
 from app.models.user import User
@@ -27,7 +27,7 @@ def test_deleting_removes_the_user_and_everything_theirs(client, auth_headers, d
     fill_brief(client, auth_headers, chat["id"])
     version = db_session.query(PlanVersion).filter_by(chat_id=chat["id"]).first()
     assert client.post("/api/v1/itineraries/", json={"plan_version_id": version.id}, headers=auth_headers).status_code == 201
-    assert client.post("/api/v1/hotspots/", json=PLACE, headers=auth_headers).status_code == 201
+    assert client.post("/api/v1/me/favourites", json=PLACE, headers=auth_headers).status_code == 201
     client.post("/api/v1/city-requests", json={"text": "Gqeberha please"}, headers=auth_headers)
     user_id = db_session.query(User).filter_by(username="tester").one().id
     db_session.add(UnansweredQuestion(chat_id=chat["id"], question="kids?", reason="no_evidence", level=3))
@@ -43,8 +43,7 @@ def test_deleting_removes_the_user_and_everything_theirs(client, auth_headers, d
         assert db_session.query(model).filter_by(chat_id=chat["id"]).count() == 0, model.__name__
     assert db_session.query(Itinerary).filter_by(user_id=user_id).count() == 0
     assert db_session.query(PlanQuotaUsage).filter_by(user_id=user_id).count() == 0
-    assert db_session.execute(user_hotspots.select().where(user_hotspots.c.user_id == user_id)).all() == []
-    assert db_session.query(Hotspot).filter_by(google_place_id=PLACE["google_place_id"]).count() == 0
+    assert db_session.query(Favourite).filter_by(user_id=user_id).count() == 0
     assert all(r.user_id is None for r in db_session.query(CityRequest))  # kept as anonymous demand
     # the token no longer works
     assert client.get(ME, headers=auth_headers).status_code == 401
@@ -52,14 +51,14 @@ def test_deleting_removes_the_user_and_everything_theirs(client, auth_headers, d
 
 def test_another_users_data_and_shared_saved_places_stay(client, auth_headers, db_session):
     other = register(client, "other")
-    client.post("/api/v1/hotspots/", json=PLACE, headers=auth_headers)
-    client.post("/api/v1/hotspots/", json=PLACE, headers=other)
+    client.post("/api/v1/me/favourites", json=PLACE, headers=auth_headers)
+    client.post("/api/v1/me/favourites", json=PLACE, headers=other)
     other_chat = new_chat(client, other)
 
     assert delete(client, auth_headers).status_code == 204
 
     assert db_session.get(Chat, other_chat["id"]) is not None
-    assert [h["google_place_id"] for h in client.get("/api/v1/hotspots/", headers=other).json()] == [PLACE["google_place_id"]]
+    assert [h["google_place_id"] for h in client.get("/api/v1/me/favourites", headers=other).json()] == [PLACE["google_place_id"]]
 
 
 def test_a_wrong_password_deletes_nothing_and_does_not_sign_out(client, auth_headers):

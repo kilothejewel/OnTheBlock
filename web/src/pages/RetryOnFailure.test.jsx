@@ -50,7 +50,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const BASE = { 'GET /cities': [200, CITIES], 'GET /hotspots/': [200, []], 'GET /itineraries/': [200, []], 'POST /chats': [201, CHAT] };
+const BASE = { 'GET /cities': [200, CITIES], 'GET /me/favourites': [200, []], 'GET /itineraries/': [200, []], 'POST /chats': [201, CHAT] };
 const MESSAGES = 'POST /chats/chat-1/messages';
 
 async function askForAPlan() {

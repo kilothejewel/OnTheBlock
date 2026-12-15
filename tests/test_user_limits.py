@@ -191,8 +191,8 @@ def test_every_route_that_can_call_google_or_an_llm_needs_a_token():
 def test_trips_and_saved_places_are_for_accounts_only():
     from app.core.security import require_account
 
-    account_only = [(path, d) for path, _, d in api_routes() if path.startswith(("/api/v1/itineraries", "/api/v1/hotspots"))]
-    assert len(account_only) >= 6
+    account_only = [(path, d) for path, _, d in api_routes() if path.startswith(("/api/v1/itineraries", "/api/v1/hotspots", "/api/v1/me/favourites"))]
+    assert len(account_only) >= 10
     for path, dependencies in account_only:
         assert require_account in dependencies, path
 

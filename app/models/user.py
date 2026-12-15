@@ -21,7 +21,7 @@ class User(Base):
     supabase_uid = Column(String, unique=True, index=True, nullable=True)
 
     # Relationships
-    saved_hotspots = relationship("Hotspot", secondary="user_hotspots", back_populates="saved_by_users")
+    favourites = relationship("Favourite", back_populates="user", cascade="all, delete-orphan", order_by="Favourite.created_at")
     itineraries = relationship("Itinerary", back_populates="user", cascade="all, delete-orphan")
 
     __table_args__ = (

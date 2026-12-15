@@ -23,7 +23,7 @@ function fakeApi(routes) {
   return calls;
 }
 
-const BASE = { 'GET /cities': [200, CITIES], 'GET /hotspots/': [200, []], 'GET /itineraries/': [200, []] };
+const BASE = { 'GET /cities': [200, CITIES], 'GET /me/favourites': [200, []], 'GET /itineraries/': [200, []] };
 
 function renderAt(path, session) {
   render(<MemoryRouter initialEntries={[path]}><App initialSession={session} /></MemoryRouter>);

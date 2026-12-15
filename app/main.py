@@ -16,6 +16,7 @@ from app.routers.chats import router as chats_router
 from app.routers.cities import router as cities_router
 from app.routers.discover import router as discover_router
 from app.routers.city_requests import router as city_requests_router
+from app.routers.favourites import router as favourites_router
 from app.routers.hotspots import router as hotspots_router
 from app.routers.itineraries import router as itineraries_router
 from app.routers.places import router as places_router
@@ -71,6 +72,7 @@ app.include_router(chats_router, prefix=settings.API_V1_STR)
 app.include_router(cities_router, prefix=settings.API_V1_STR)
 app.include_router(discover_router, prefix=settings.API_V1_STR)
 app.include_router(city_requests_router, prefix=settings.API_V1_STR)
+app.include_router(favourites_router, prefix=settings.API_V1_STR)
 app.include_router(hotspots_router, prefix=settings.API_V1_STR)
 app.include_router(itineraries_router, prefix=settings.API_V1_STR)
 app.include_router(places_router, prefix=settings.API_V1_STR)

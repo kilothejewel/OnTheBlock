@@ -52,7 +52,7 @@ function fakeApi(routes) {
 
 const BASE = {
   'GET /cities': [200, CITIES],
-  'GET /hotspots/': [200, []],
+  'GET /me/favourites': [200, []],
   'GET /itineraries/': [200, []],
   'POST /auth/guest': [201, { access_token: GUEST, token_type: 'bearer', is_guest: true }],
   'POST /auth/register': [201, { access_token: ACCOUNT, token_type: 'bearer' }],

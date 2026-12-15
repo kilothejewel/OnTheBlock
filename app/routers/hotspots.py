@@ -1,74 +1,36 @@
+"""
+/hotspots: the old saved-places routes, kept as an alias of Favorites
+(/me/favourites, #30) while clients move over. Deprecated.
+"""
+
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
+
 from app.core.database import get_db
-from app.core.security import get_current_user
+from app.core.security import require_account
 from app.models.user import User
-from app.models.hotspot import Hotspot
-from app.schemas.hotspot import HotspotCreate, HotspotResponse
+from app.routers.favourites import add_favourite, list_favourites
+from app.schemas.favourite import FavouriteCreate, FavouriteOut
+from app.services import favourites
+
+router = APIRouter(prefix="/hotspots", tags=["hotspots"], deprecated=True)
 
 
-router = APIRouter(prefix="/hotspots", tags=["hotspots"])
+@router.post("/", response_model=FavouriteOut, status_code=status.HTTP_201_CREATED)
+def save_hotspot(body: FavouriteCreate, db: Session = Depends(get_db), user: User = Depends(require_account)):
+    return add_favourite(body, db, user)
 
-@router.post("/", response_model=HotspotResponse, status_code=status.HTTP_201_CREATED)
-def save_hotspot(
-    hotspot_in: HotspotCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Save a hotspot to the current user's favorites.
-    """
-    # 1. Check if hotspot already exists in hotspots table
-    hotspot = db.query(Hotspot).filter(Hotspot.google_place_id == hotspot_in.google_place_id).first()
-    if not hotspot:
-        hotspot = Hotspot(**hotspot_in.model_dump())
-        db.add(hotspot)
-        db.flush()  # Populates id without committing
 
-    # 2. Link hotspot to user if not already linked
-    if hotspot not in current_user.saved_hotspots:
-        current_user.saved_hotspots.append(hotspot)
-        db.commit()
-    else:
-        db.commit()
+@router.get("/", response_model=List[FavouriteOut])
+def list_saved_hotspots(db: Session = Depends(get_db), user: User = Depends(require_account)):
+    return list_favourites(db, user)
 
-    db.refresh(hotspot)
-    return hotspot
-
-@router.get("/", response_model=List[HotspotResponse])
-def list_saved_hotspots(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    List all hotspots saved by the current authenticated user.
-    """
-    return current_user.saved_hotspots
 
 @router.delete("/{google_place_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_saved_hotspot(
-    google_place_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Remove a hotspot from the current user's favorites.
-    """
-    hotspot = db.query(Hotspot).filter(Hotspot.google_place_id == google_place_id).first()
-    if not hotspot:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Hotspot not found"
-        )
-
-    if hotspot in current_user.saved_hotspots:
-        current_user.saved_hotspots.remove(hotspot)
-        db.commit()
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Hotspot not saved by this user"
-        )
-    return
+def delete_saved_hotspot(google_place_id: str, db: Session = Depends(get_db), user: User = Depends(require_account)):
+    favourite = favourites.find(db, user, google_place_id)
+    if favourite is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotspot not found")
+    favourites.remove(db, favourite)

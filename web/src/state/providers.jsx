@@ -7,6 +7,7 @@ import { cityBySlug, rememberCity, storedCity, useCities } from '../lib/cities';
 import { countEngagement, shouldShowSoftPrompt, snoozeSoftPrompt, softPromptSnoozed } from '../lib/accountPrompt';
 import { AccountPromptContext, LibraryContext, PlanningContext, SessionContext, ToastContext, useSession, useToast } from './contexts';
 import { useAuthSubmit } from './useAuthSubmit';
+import { favouriteKey, isSameFavourite, withNames } from './favourites';
 
 function ToastProvider({ children }) {
   const waking = useServerWaking();
@@ -244,10 +245,10 @@ function LibraryProvider({ children }) {
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
-    Promise.all([apiFetch('/hotspots/', { token }), apiFetch('/itineraries/', { token })])
-      .then(([hotspots, itineraries]) => {
+    Promise.all([apiFetch('/me/favourites', { token }).then((favs) => withNames(favs, token)), apiFetch('/itineraries/', { token })])
+      .then(([favourites, itineraries]) => {
         if (cancelled) return;
-        setSavedHotspots(hotspots);
+        setSavedHotspots(favourites);
         setSavedItineraries(itineraries);
         setLoadedFor(token);
       })
@@ -260,20 +261,21 @@ function LibraryProvider({ children }) {
     return () => { cancelled = true; };
   }, [token, notify]);
 
+  // Favorites (#30) are keyed on our catalogue place, else the Google or Demo place ID.
   const toggleSaveHotspot = useCallback(async (place) => {
-    const isSaved = savedHotspots.some((h) => h.google_place_id === place.google_place_id);
+    const saved = savedHotspots.find((h) => isSameFavourite(h, place));
     try {
-      if (isSaved) {
-        await api(`/hotspots/${encodeURIComponent(place.google_place_id)}`, { method: 'DELETE' });
-        setSavedHotspots((prev) => prev.filter((h) => h.google_place_id !== place.google_place_id));
+      if (saved) {
+        await api(`/me/favourites/${encodeURIComponent(favouriteKey(saved))}`, { method: 'DELETE' });
+        setSavedHotspots((prev) => prev.filter((h) => h !== saved));
         notify('Removed from Favorites.', 'info');
       } else {
-        const saved = await api('/hotspots/', { method: 'POST', body: place });
-        setSavedHotspots((prev) => [...prev, saved]);
+        const added = await api('/me/favourites', { method: 'POST', body: { place_id: place.place_id ?? null, google_place_id: place.google_place_id ?? null } });
+        setSavedHotspots((prev) => [added, ...prev.filter((h) => h.id !== added.id)]);
         notify(`Added ${place.name} to Favorites.`);
       }
     } catch (err) {
-      reportError(err, isSaved ? "Couldn't remove that place." : "Couldn't save that place.");
+      reportError(err, saved ? "Couldn't remove that place." : "Couldn't save that place.");
     }
   }, [api, notify, reportError, savedHotspots]);
 

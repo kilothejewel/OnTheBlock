@@ -6,4 +6,4 @@ Google Maps Platform terms allow a place ID to be stored indefinitely but restri
 
 - Showing a saved item with a cold cache costs a Places API call, so spend controls and caching matter.
 - Wherever Google data is shown, the "Google Maps" attribution and photo-author credits must be shown too.
-- At the time of writing the `hotspots` table and saved itinerary items still store Google fields; migrating them is on the roadmap.
+- At the time of writing saved itinerary items still store Google fields; migrating them is on the roadmap. Saved places moved to `favourites`, which keeps only IDs (#30, Dec 2026).

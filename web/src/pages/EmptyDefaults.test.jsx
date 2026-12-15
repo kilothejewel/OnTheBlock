@@ -26,7 +26,7 @@ function renderAt(path) {
   render(<MemoryRouter initialEntries={[path]}><App initialSession={SESSION} /></MemoryRouter>);
 }
 
-const BASE = { 'GET /cities': [200, CITIES], 'GET /hotspots/': [200, []], 'GET /itineraries/': [200, []] };
+const BASE = { 'GET /cities': [200, CITIES], 'GET /me/favourites': [200, []], 'GET /itineraries/': [200, []] };
 
 beforeEach(() => {
   window.scrollTo = vi.fn();

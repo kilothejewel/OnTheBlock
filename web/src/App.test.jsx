@@ -47,7 +47,7 @@ const CITIES = [
 
 const LIBRARY = {
   'GET /cities': [200, CITIES],
-  'GET /hotspots/': [200, []],
+  'GET /me/favourites': [200, []],
   'GET /itineraries/': [200, [TRIP]],
 };
 

@@ -312,6 +312,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/favourites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Favourites */
+        get: operations["list_favourites_api_v1_me_favourites_get"];
+        put?: never;
+        /** Add Favourite */
+        post: operations["add_favourite_api_v1_me_favourites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/favourites/{place_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Favourite */
+        delete: operations["delete_favourite_api_v1_me_favourites__place_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Favourite */
+        patch: operations["update_favourite_api_v1_me_favourites__place_id__patch"];
+        trace?: never;
+    };
     "/api/v1/hotspots/": {
         parameters: {
             query?: never;
@@ -321,13 +357,13 @@ export interface paths {
         };
         /**
          * List Saved Hotspots
-         * @description List all hotspots saved by the current authenticated user.
+         * @deprecated
          */
         get: operations["list_saved_hotspots_api_v1_hotspots__get"];
         put?: never;
         /**
          * Save Hotspot
-         * @description Save a hotspot to the current user's favorites.
+         * @deprecated
          */
         post: operations["save_hotspot_api_v1_hotspots__post"];
         delete?: never;
@@ -348,7 +384,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Saved Hotspot
-         * @description Remove a hotspot from the current user's favorites.
+         * @deprecated
          */
         delete: operations["delete_saved_hotspot_api_v1_hotspots__google_place_id__delete"];
         options?: never;
@@ -951,6 +987,79 @@ export interface components {
              */
             sources?: components["schemas"]["AnswerSource"][];
         };
+        /**
+         * FavouriteCreate
+         * @description Heart a place (#30): its catalogue id, or a Google or Demo place ID. Other fields are ignored.
+         */
+        FavouriteCreate: {
+            /** Place Id */
+            place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
+        };
+        /**
+         * FavouriteOut
+         * @description A Favorite with what our catalogue (or the Demo data) knows about it: no Google fields.
+         */
+        FavouriteOut: {
+            /** Id */
+            id: number;
+            /** Place Id */
+            place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
+            /** City */
+            city?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Visited
+             * @default false
+             */
+            visited?: boolean;
+            /**
+             * Unmatched
+             * @default false
+             */
+            unmatched?: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name?: string | null;
+            /** Area */
+            area?: string | null;
+            /** Address */
+            address?: string | null;
+            /**
+             * Types
+             * @default
+             */
+            types?: string;
+            /**
+             * Interests
+             * @default []
+             */
+            interests?: string[];
+            /** Price Level */
+            price_level?: number | null;
+            /** Maps Url */
+            maps_url?: string | null;
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+        };
+        /** FavouriteUpdate */
+        FavouriteUpdate: {
+            /** Note */
+            note?: string | null;
+            /** Visited */
+            visited?: boolean | null;
+        };
         /** GuestRequest */
         GuestRequest: {
             /** Turnstile Token */
@@ -960,55 +1069,6 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-        };
-        /** HotspotCreate */
-        HotspotCreate: {
-            /** Google Place Id */
-            google_place_id: string;
-            /** Name */
-            name: string;
-            /** Rating */
-            rating?: number | null;
-            /** User Rating Count */
-            user_rating_count?: number | null;
-            /** Address */
-            address?: string | null;
-            /** Latitude */
-            latitude?: number | null;
-            /** Longitude */
-            longitude?: number | null;
-            /** Price Level */
-            price_level?: number | null;
-            /** Types */
-            types?: string | null;
-        };
-        /** HotspotResponse */
-        HotspotResponse: {
-            /** Google Place Id */
-            google_place_id: string;
-            /** Name */
-            name: string;
-            /** Rating */
-            rating?: number | null;
-            /** User Rating Count */
-            user_rating_count?: number | null;
-            /** Address */
-            address?: string | null;
-            /** Latitude */
-            latitude?: number | null;
-            /** Longitude */
-            longitude?: number | null;
-            /** Price Level */
-            price_level?: number | null;
-            /** Types */
-            types?: string | null;
-            /** Id */
-            id: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
         /** InterestWeight */
         InterestWeight: {
@@ -2034,6 +2094,123 @@ export interface operations {
             };
         };
     };
+    list_favourites_api_v1_me_favourites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavouriteOut"][];
+                };
+            };
+        };
+    };
+    add_favourite_api_v1_me_favourites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavouriteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavouriteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_favourite_api_v1_me_favourites__place_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_favourite_api_v1_me_favourites__place_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavouriteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavouriteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_saved_hotspots_api_v1_hotspots__get: {
         parameters: {
             query?: never;
@@ -2049,7 +2226,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HotspotResponse"][];
+                    "application/json": components["schemas"]["FavouriteOut"][];
                 };
             };
         };
@@ -2063,7 +2240,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["HotspotCreate"];
+                "application/json": components["schemas"]["FavouriteCreate"];
             };
         };
         responses: {
@@ -2073,7 +2250,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HotspotResponse"];
+                    "application/json": components["schemas"]["FavouriteOut"];
                 };
             };
             /** @description Validation Error */

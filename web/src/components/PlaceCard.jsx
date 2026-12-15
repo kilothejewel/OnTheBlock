@@ -11,8 +11,8 @@ export default function PlaceCard({ place, isSaved, onToggleSave, loadPhoto = tr
   const price = priceLevelLabel(place.price_level);
   const fromGoogle = isGooglePlace(place.google_place_id);
   const isDemo = place.demo ?? !fromGoogle;
-  // Favorites are keyed on the Google place ID (ADR 0002): a catalogue place with none can't be saved yet.
-  const canSave = Boolean(place.google_place_id);
+  // Favorites are keyed on our catalogue place, else the Google or Demo place ID (#30).
+  const canSave = place.place_id != null || Boolean(place.google_place_id);
   // Google's attribution goes with Google content: a rating, or a photo we load.
   const showsGoogle = fromGoogle && (loadPhoto || place.rating != null);
 
@@ -24,7 +24,7 @@ export default function PlaceCard({ place, isSaved, onToggleSave, loadPhoto = tr
       </PlacePhoto>
 
       <div className="place-card__body">
-        <h3 className="place-card__name">{place.name}</h3>
+        <h3 className="place-card__name">{place.name || 'Saved place'}</h3>
         {place.address && (
           <p className="place-card__meta">
             <MapPin size={15} aria-hidden="true" style={{ flexShrink: 0 }} /> {place.address}

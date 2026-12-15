@@ -101,7 +101,7 @@ def schema_drift(conn):
     return compare_metadata(MigrationContext.configure(conn), Base.metadata)
 
 
-APP_TABLES = ["users", "hotspots", "user_hotspots", "itineraries"]
+APP_TABLES = ["users", "favourites", "itineraries"]  # saved places became favourites in 0012 (#30)
 
 
 def pre_alembic_database(conn):
@@ -167,7 +167,7 @@ def test_migrating_a_pre_alembic_database_adopts_it_and_keeps_every_row(empty_db
 
     assert at_head(empty_db)
     assert schema_drift(empty_db) == []
-    assert row_counts(empty_db) == {"users": 1, "hotspots": 1, "user_hotspots": 1, "itineraries": 1}
+    assert row_counts(empty_db) == {"users": 1, "favourites": 1, "itineraries": 1}
     assert empty_db.execute(text("SELECT title FROM itineraries WHERE id = 1")).scalar() == "Night out"
 
 
@@ -199,7 +199,7 @@ def test_the_migrate_command_adopts_a_pre_alembic_database(empty_db_url):
     with engine.connect() as conn:
         assert at_head(conn)
         assert schema_drift(conn) == []
-        assert row_counts(conn) == {"users": 1, "hotspots": 1, "user_hotspots": 1, "itineraries": 1}
+        assert row_counts(conn) == {"users": 1, "favourites": 1, "itineraries": 1}
     engine.dispose()
 
 
@@ -220,6 +220,52 @@ def test_the_migrate_command_can_run_again_on_an_adopted_database(empty_db_url):
         assert schema_snapshot(conn) == schema
         assert row_counts(conn) == rows
     engine.dispose()
+
+
+def test_saved_places_become_favourites_and_can_go_back(empty_db):
+    """0012 (#30): every saved place is kept, keyed on the catalogue where its Google ID matches."""
+    command.upgrade(alembic_config(empty_db), "0011")
+    for sql in [
+        "INSERT INTO users (id, username, email, hashed_password, is_guest) VALUES (1, 'sam', 'sam@example.com', 'x', false)",
+        "INSERT INTO users (id, username, email, hashed_password, is_guest) VALUES (2, 'ana', 'ana@example.com', 'x', false)",
+        "INSERT INTO places (id, city, name, lat, lng, categories, interests, google_place_id, first_seen, last_seen, missed_releases, updated_at) "
+        "VALUES (7, 'cape-town', 'Truth Coffee', -33.93, 18.42, '[]', '[]', 'ChIJtruth00001', '2026-12-01', '2026-12-01', 0, '2026-12-01')",
+        "INSERT INTO hotspots (id, google_place_id, name, rating) VALUES (1, 'ChIJtruth00001', 'Truth Coffee', 4.6)",
+        "INSERT INTO hotspots (id, google_place_id, name) VALUES (2, 'ChIJnomatch0001', 'Somewhere')",
+        "INSERT INTO hotspots (id, google_place_id, name) VALUES (3, 'mock_cape-town_1', 'Demo Cafe')",
+        "INSERT INTO user_hotspots (user_id, hotspot_id) VALUES (1, 1)",
+        "INSERT INTO user_hotspots (user_id, hotspot_id) VALUES (1, 2)",
+        "INSERT INTO user_hotspots (user_id, hotspot_id) VALUES (1, 3)",
+        "INSERT INTO user_hotspots (user_id, hotspot_id) VALUES (2, 1)",
+    ]:
+        empty_db.execute(text(sql))
+
+    command.upgrade(alembic_config(empty_db), "0012")
+
+    rows = empty_db.execute(text(
+        "SELECT user_id, place_id, google_place_id, city, unmatched FROM favourites ORDER BY user_id, google_place_id"
+    )).all()
+    assert [(*r[:4], bool(r[4])) for r in rows] == [
+        (1, None, "ChIJnomatch0001", None, True),  # kept, flagged
+        (1, 7, "ChIJtruth00001", "cape-town", False),
+        (1, None, "mock_cape-town_1", "cape-town", False),
+        (2, 7, "ChIJtruth00001", "cape-town", False),
+    ]
+    assert not inspect(empty_db).has_table("hotspots")  # no Google field stored any more
+
+    command.downgrade(alembic_config(empty_db), "0011")
+
+    back = empty_db.execute(text(
+        "SELECT u.user_id, h.google_place_id, h.name FROM user_hotspots u JOIN hotspots h ON h.id = u.hotspot_id "
+        "ORDER BY u.user_id, h.google_place_id"
+    )).all()
+    assert [tuple(r) for r in back] == [
+        (1, "ChIJnomatch0001", "ChIJnomatch0001"),  # no name stored any more: named by its ID
+        (1, "ChIJtruth00001", "Truth Coffee"),  # named from the catalogue
+        (1, "mock_cape-town_1", "mock_cape-town_1"),
+        (2, "ChIJtruth00001", "Truth Coffee"),
+    ]
+    empty_db.execute(text("INSERT INTO hotspots (google_place_id, name) VALUES ('ChIJnew0000001', 'New')"))  # ids carry on
 
 
 def test_starting_the_app_leaves_the_schema_to_migrations():

@@ -20,9 +20,9 @@ On the Block is an API-first web app: a React site talks to a FastAPI backend, w
 | Folder | What it holds |
 |---|---|
 | `core/` | Settings (env vars prefixed `OTB_`), the database engine, JWT security, rate limiting, and the list of supported cities with their currency |
-| `models/` | SQLAlchemy tables: users, saved places (`hotspots`), plans (`itineraries`) |
+| `models/` | SQLAlchemy tables: users, Favorites (`favourites`, IDs only, #30), plans (`itineraries`) |
 | `schemas/` | Pydantic request and response shapes |
-| `routers/` | HTTP endpoints: `auth`, `places`, `hotspots` (Saved places), `itineraries` (Plans) |
+| `routers/` | HTTP endpoints: `auth`, `places`, `favourites` (Favorites, `/me/favourites`; `/hotspots` is a deprecated alias), `itineraries` (Plans) |
 | `services/` | the chat planner's pipeline (intake, skeleton, retrieval, scoring, compose, validate), Google Places lookups, costs, quotas, and Demo data |
 
 Some code names still predate the [glossary](../GLOSSARY.md): `Itinerary` is a Plan, an itinerary's `items` are its Stops, and `Hotspot` is a Saved place.
