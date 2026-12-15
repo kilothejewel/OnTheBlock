@@ -20,7 +20,7 @@ import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
@@ -34,7 +34,7 @@ from app.models.chat import BriefVersion, Chat, ChatMessage, PlanVersion, Unansw
 from app.models.place import Place
 from app.models.user import User
 from app.schemas.brief import Brief, readable_errors, today_in
-from app.schemas.chat import ChatOut, PlanVersionOut, StoredStop
+from app.schemas.chat import ChatList, ChatOut, PlanVersionOut, StoredStop
 from app.schemas.chat_events import (
     AnswerEvent, BriefEvent, ChatCreate, ChatEventStream, ChipOut, ErrorEvent, FallbackEvent, MessageEvent, MessageIn, RevertIn,
     StatusEvent,
@@ -43,6 +43,7 @@ from app.schemas.llm import Turn
 from app.services.answer import PlaceInPlan, evidence_for, links_for, resolve_place
 from app.services.answer import answer as answer_question
 from app.services.history import save_plan
+from app.services.chat_history import BadCursor, list_chats
 from app.services.capacity import AT_CAPACITY, give_back_plan_capacity, take_plan_capacity
 from app.services.chat_limits import refusal, rules_only
 from app.services.conversation import ChipAnswer, ReviewAction, Typed, after_plan, merge, missing, next_step
@@ -96,6 +97,20 @@ def create_chat(body: ChatCreate, db: Session = Depends(get_db), actor: User = D
     db.commit()
     db.refresh(chat)
     return get_chat(chat.id, db, actor)
+
+
+@router.get("", response_model=ChatList)
+def list_my_chats(
+    cursor: Optional[str] = Query(None, max_length=200),
+    limit: int = Query(20, ge=1, le=50),
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_actor),
+) -> ChatList:
+    """History (#173): your chats, newest activity first, with their latest Plan. Guests get `expires_at`."""
+    try:
+        return ChatList(**list_chats(db, actor, cursor, limit))
+    except BadCursor as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
 
 @router.get("/{chat_id}", response_model=ChatDetail)
@@ -173,7 +188,8 @@ class _Turn:
         history = [Turn(role=m.role, text=m.content) for m in
                    db.query(ChatMessage).filter_by(chat_id=chat.id).order_by(ChatMessage.id.desc()).limit(HISTORY_TURNS)][::-1]
         quiet = rules_only(db, chat)  # off topic a few times in a row: no LLM until back on topic (#116)
-        user_row = ChatMessage(chat_id=chat.id, role="user", content=shown[:2000])
+        typed = body.chip is None and body.action is None
+        user_row = ChatMessage(chat_id=chat.id, role="user", content=shown[:2000], kind="text" if typed else "chip")
         db.add(user_row)
         db.commit()
 

@@ -164,7 +164,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List My Chats
+         * @description History (#173): your chats, newest activity first, with their latest Plan. Guests get `expires_at`.
+         */
+        get: operations["list_my_chats_api_v1_chats_get"];
         put?: never;
         /**
          * Create Chat
@@ -816,6 +820,15 @@ export interface components {
             /** Event */
             event: components["schemas"]["StatusEvent"] | components["schemas"]["BriefEvent"] | components["schemas"]["MessageEvent"] | components["schemas"]["StopEvent"] | components["schemas"]["PlanChangeEvent"] | components["schemas"]["PlanDoneEvent"] | components["schemas"]["AnswerEvent"] | components["schemas"]["FallbackEvent"] | components["schemas"]["ErrorEvent"];
         };
+        /** ChatList */
+        ChatList: {
+            /** Items */
+            items: components["schemas"]["ChatSummary"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+        };
         /** ChatMessageOut */
         ChatMessageOut: {
             /** Id */
@@ -841,6 +854,28 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ChatSummary */
+        ChatSummary: {
+            /** Id */
+            id: string;
+            /** City */
+            city: string;
+            /** State */
+            state: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            plan?: components["schemas"]["PlanSummary"] | null;
         };
         /** ChipIn */
         ChipIn: {
@@ -1281,6 +1316,49 @@ export interface components {
              * @description Defaults to the Plan's own title
              */
             title?: string | null;
+        };
+        /**
+         * PlanSummary
+         * @description The latest Plan of a chat, for a History card (#173).
+         */
+        PlanSummary: {
+            /** Id */
+            id: string;
+            /** Date */
+            date?: string | null;
+            /** Mode */
+            mode?: string | null;
+            /** Party Size */
+            party_size?: number | null;
+            /** Budget Amount */
+            budget_amount?: number | null;
+            /** Budget Basis */
+            budget_basis?: string | null;
+            /**
+             * Interests
+             * @default []
+             */
+            interests?: string[];
+            /** Stops */
+            stops: number;
+            /** Cover Place Id */
+            cover_place_id?: string | null;
+            /** Cover Kind */
+            cover_kind?: string | null;
+            /**
+             * Stop Titles
+             * @default []
+             */
+            stop_titles?: string[];
+            /** Total Min */
+            total_min?: number | null;
+            /** Total Max */
+            total_max?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** PlanVersionData */
         PlanVersionData: {
@@ -1836,6 +1914,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Brief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_chats_api_v1_chats_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatList"];
                 };
             };
             /** @description Validation Error */

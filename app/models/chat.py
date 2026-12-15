@@ -37,7 +37,7 @@ class ChatMessage(Base):
     chat_id = Column(String(36), ForeignKey("chats.id", ondelete="CASCADE"), nullable=False, index=True)
     role = Column(String(10), nullable=False)  # "user" or "assistant"
     content = Column(Text, nullable=False)  # at most 2,000 characters (schemas/chat.py)
-    kind = Column(String(12), nullable=False, default="text", server_default="text")  # "text", "answer" (#169), "fallback" (#170)
+    kind = Column(String(12), nullable=False, default="text", server_default="text")  # "text", "answer" (#169), "fallback" (#170), "chip" (a tapped chip or action, #173)
     meta = Column(JSON, nullable=True)  # for answers: evidence ids and source labels; never live Google fields
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
