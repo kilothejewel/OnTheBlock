@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.core.cities import PlannableCity
 
-from app.schemas.chat import MAX_MESSAGE_CHARS
+from app.schemas.chat import MAX_TYPED_CHARS
 
 
 class ChatCreate(BaseModel):
@@ -36,7 +36,7 @@ class ActionIn(BaseModel):
 class MessageIn(BaseModel):
     """Exactly one of: what they typed, a chip they tapped about the Brief, or a review button."""
 
-    content: Optional[str] = Field(None, min_length=1, max_length=MAX_MESSAGE_CHARS)
+    content: Optional[str] = Field(None, min_length=1, max_length=MAX_TYPED_CHARS)
     chip: Optional[ChipIn] = None
     action: Optional[ActionIn] = None
 

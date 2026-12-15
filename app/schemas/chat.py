@@ -13,7 +13,8 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-MAX_MESSAGE_CHARS = 2000
+MAX_MESSAGE_CHARS = 2000  # stored messages, ours included
+MAX_TYPED_CHARS = 500  # what a user may type in one message (#116)
 
 
 class TravelLeg(BaseModel):

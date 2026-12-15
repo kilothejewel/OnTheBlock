@@ -123,6 +123,10 @@ class Settings(BaseSettings):
     ANSWER_LIVE_CHECKS_PER_CHAT_GUEST: int = 3
     ANSWER_LIVE_CHECKS_PER_CHAT_USER: int = 10
     CHANGES_PER_CHAT: int = 10  # Plan changes in one chat (#168, #116)
+    # Chat abuse limits (#116), per user (a guest counts as one)
+    MESSAGES_PER_CHAT: int = 30
+    MESSAGES_PER_USER_PER_DAY: int = 40  # over all of a user's chats, per UTC day
+    OFF_TOPIC_STRIKES: int = 2  # off-topic messages in a row before the rules alone read the next ones
     GUEST_PLANS_PER_DAY: int = 1  # new Plans per guest per UTC day
     GUEST_PLANS_PER_IP_DAY: int = 3  # guest Plans per IP per day
     GUEST_PLANS_DAY_CAP: int = 30  # guest Plans per day for all guests together

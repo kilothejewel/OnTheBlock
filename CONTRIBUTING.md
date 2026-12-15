@@ -85,6 +85,8 @@ Every route that can reach Google or an LLM needs a token; `tests/test_user_limi
 | Guest or Account | `get_actor` | `/auth/me`, `/places`, `/places/{id}/photo`, `/city-requests` (5 a day), the chat (#100) |
 | Account only | `require_account` | Trips (`/itineraries`), Saved places (`/hotspots`); a Guest gets 401 `account_required` |
 
+Chat limits (#116), per user (a Guest counts as one): a typed message is at most 500 characters, a chat takes `OTB_MESSAGES_PER_CHAT` (30) messages, and a user sends `OTB_MESSAGES_PER_USER_PER_DAY` (40) a UTC day over all their chats. Past a limit the message is a 429 `{code, message, retryable: false}` that says when to try again. After `OTB_OFF_TOPIC_STRIKES` (2) off-topic messages in a row, the rules alone read the next ones (no LLM) until one moves the chat on.
+
 Guests (#125): `POST /auth/guest` gives a 30-day token. Limits: `OTB_GUEST_SESSIONS_PER_IP_DAY` (3) new sessions per IP, `OTB_GUEST_PLANS_PER_DAY` (1) Plans per Guest, `OTB_GUEST_PLANS_PER_IP_DAY` (3) and `OTB_GUEST_PLANS_DAY_CAP` (30) for all Guests, and Google calls in the `guests` quota pool. IPs are counted under a keyed hash, never stored. Guests idle for `OTB_GUEST_IDLE_DAYS` (30) are deleted when new Guests arrive. Set `OTB_TURNSTILE_SECRET` to require a Cloudflare Turnstile check.
 
 ## Tests and checks

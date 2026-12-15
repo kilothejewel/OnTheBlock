@@ -21,7 +21,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
@@ -43,9 +43,10 @@ from app.schemas.llm import Turn
 from app.services.answer import PlaceInPlan, evidence_for, links_for, resolve_place
 from app.services.answer import answer as answer_question
 from app.services.history import save_plan
+from app.services.chat_limits import refusal, rules_only
 from app.services.conversation import ChipAnswer, ReviewAction, Typed, after_plan, merge, missing, next_step
 from app.services.guests import take_guest_plan
-from app.services.llm import request_country
+from app.services.llm import RulesLLMClient, request_country
 from app.services.places import places_service
 from app.services.plan_quota import give_back_plan, take_plan
 from app.services.costs import Cost
@@ -130,6 +131,13 @@ def _message(body: MessageIn):
     return Typed(body.content), body.content
 
 
+def _progress(step) -> bool:
+    """Whether a message moved the chat on: it added to the Brief, or planned, changed, answered or confirmed."""
+    patch = step.brief_patch.model_dump(exclude_none=True) if step.brief_patch is not None else {}
+    added = any(value not in ([], {}, "") for value in patch.values())
+    return added or step.kind in ("plan", "change", "answer", "confirm", "emergency")
+
+
 class _Turn:
     """One message's work, emitting events as it goes."""
 
@@ -163,7 +171,9 @@ class _Turn:
         message, shown = _message(body)
         history = [Turn(role=m.role, text=m.content) for m in
                    db.query(ChatMessage).filter_by(chat_id=chat.id).order_by(ChatMessage.id.desc()).limit(HISTORY_TURNS)][::-1]
-        db.add(ChatMessage(chat_id=chat.id, role="user", content=shown[:2000]))
+        quiet = rules_only(db, chat)  # off topic a few times in a row: no LLM until back on topic (#116)
+        user_row = ChatMessage(chat_id=chat.id, role="user", content=shown[:2000])
+        db.add(user_row)
         db.commit()
 
         brief_row = _latest_brief(db, chat)
@@ -176,7 +186,8 @@ class _Turn:
         started = time.perf_counter()
         step = await next_step(chat.state, brief, message, plan_stops=plan_stops, changes_made=max(0, len(versions) - 1),
                                is_guest=self.actor.is_guest, history=history,
-                               country=request_country(dict(self.request.headers)), pool=self.pool)
+                               country=request_country(dict(self.request.headers)), pool=self.pool,
+                               llm=RulesLLMClient() if quiet else None)
         self.intake_ms = round((time.perf_counter() - started) * 1000, 1)
         self.used_llm = step.used_llm
 
@@ -186,6 +197,8 @@ class _Turn:
             db.add(brief_row)
             await self.emit(BriefEvent(demo=self.demo, brief=brief, missing=missing(brief)))
 
+        if step.kind == "redirect" or (quiet and not _progress(step)):
+            user_row.meta = {"off_topic": True}  # still off topic: the rules keep reading the next one
         previous_state = chat.state
         chat.state = step.state
         db.commit()
@@ -367,6 +380,11 @@ def _sse(event: BaseModel) -> str:
 async def send_message(chat_id: str, body: MessageIn, request: Request, db: Session = Depends(get_db),
                        actor: User = Depends(get_actor)) -> StreamingResponse:
     chat = _own_chat(db, chat_id, actor)
+    refused = refusal(db, chat, actor)
+    if refused is not None:
+        code, text = refused
+        return JSONResponse(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            content={"code": code, "message": text, "retryable": False, "detail": text})
     queue: asyncio.Queue = asyncio.Queue()
 
     async def emit(event: BaseModel) -> None:

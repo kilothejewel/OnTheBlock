@@ -248,6 +248,17 @@ describe('the chat planner', () => {
     expect(screen.queryByText("Swapped Kloof Street House for Mzoli's Place.")).toBeNull();
   });
 
+  it('shows why a message was refused, with no retry, when a limit is reached (#116)', async () => {
+    const text = "You've sent 40 messages today, the daily limit. You can send more after 02:00 tomorrow.";
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [429, { code: 'daily_message_limit', message: text, retryable: false, detail: text }] });
+    renderAt('/plan/cape-town');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+  });
+
   it('limits a message to 500 characters', async () => {
     fakeApi(BASE);
     renderAt('/plan/cape-town');
