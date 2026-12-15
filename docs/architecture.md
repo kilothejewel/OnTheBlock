@@ -23,7 +23,7 @@ On the Block is an API-first web app: a React site talks to a FastAPI backend, w
 | `models/` | SQLAlchemy tables: users, saved places (`hotspots`), plans (`itineraries`) |
 | `schemas/` | Pydantic request and response shapes |
 | `routers/` | HTTP endpoints: `auth`, `places`, `hotspots` (Saved places), `itineraries` (Plans) |
-| `services/` | Google Places lookups, the Plan generator, search-intent parsing, and Demo data |
+| `services/` | the chat planner's pipeline (intake, skeleton, retrieval, scoring, compose, validate), Google Places lookups, costs, quotas, and Demo data |
 
 Some code names still predate the [glossary](../GLOSSARY.md): `Itinerary` is a Plan, an itinerary's `items` are its Stops, and `Hotspot` is a Saved place.
 
@@ -52,21 +52,16 @@ chat message
 
 The LLM runs only in understand (typed text the rules aren't sure of; chip taps never reach it), compose and answers about places, behind one `LLMClient` (Gemini free tier, then Groq free tier, then a rules client). It never sets costs or times, and it can't invent a place: compose picks from keys we offered. Every Google and LLM call asks the free-quota guard first.
 
-**Today** the live site still runs the v1 form planner (`app/services/itinerary.py`), which the pipeline replaces (#118):
-
-1. The web app sends the city, Budget tier and Vibes.
-2. The Plan generator asks Google Places for candidate Places for each Slot (breakfast, lunch, dinner…), avoiding repeats.
-3. OpenAI picks from those candidates and writes the Plan as JSON.
-4. Every Stop is checked against the candidates. A Stop whose place ID wasn't offered is kept with an "[Unverified]" prefix.
+The v1 form planner (`POST /itineraries/generate`) is gone (#118). Plans saved with it stay readable in History, as an older format.
 
 ### Demo data
 
-Without `OTB_GOOGLE_PLACES_API_KEY` or `OTB_OPENAI_API_KEY`, the matching service serves built-in Demo data for every city in the registry (`app/data/cities.yaml`), so the app runs fully with no keys. See [ADR 0003](adr/0003-no-silent-demo-fallback.md) for when Demo data may and may not be used.
+Without `OTB_GOOGLE_PLACES_API_KEY`, the matching service serves built-in Demo data for every city in the registry (`app/data/cities.yaml`), so the app runs fully with no keys. See [ADR 0003](adr/0003-no-silent-demo-fallback.md) for when Demo data may and may not be used.
 
 ### Auth and limits
 
 - Email or username plus password, hashed with bcrypt. Sessions are signed JWT bearer tokens (PyJWT).
-- Rate limits per client IP with slowapi: 100 requests a minute by default, and stricter limits on endpoints that cost money (for example 5 a minute for generating a Plan).
+- Rate limits per client IP with slowapi: 100 requests a minute by default, and stricter limits on endpoints that cost money (for example 10 a minute for chat messages).
 - Free-quota guard (`app/services/quota.py`): every Google and LLM call asks `quota.take(resource, pool=...)` first, and is skipped (the caller degrades) when the answer is no. Counts live in the `quota_usage` table, per UTC day for all pools and per UTC month for each pool (`users`, `guests`, `eval`), so every process shares them. Limits sit just under each free allowance and come from `OTB_QUOTA_LIMITS` and `OTB_QUOTA_POOL_CAPS`.
 
 ### Database

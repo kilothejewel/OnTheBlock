@@ -289,7 +289,6 @@ a.sr-only:focus {
 /* Chips */
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-row--center { justify-content: center; margin-top: 16px; }
-.planner__hint { margin: 0; font-size: 14px; text-align: center; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 36px; padding: 0 14px;
@@ -737,17 +736,6 @@ a.sr-only:focus {
 }
 
 /* ==========================================================================
-   Planner form
-   ========================================================================== */
-.planner { max-width: 680px; margin: 0 auto; }
-.planner__form { display: flex; flex-direction: column; gap: 24px; }
-.planner__row { display: grid; grid-template-columns: 1fr; gap: 24px; }
-@media (min-width: 640px) { .planner__row { grid-template-columns: 1fr 1fr; } }
-
-.generating { display: flex; flex-direction: column; gap: 20px; max-width: 760px; }
-.generating__status { display: flex; align-items: center; gap: 12px; color: var(--text-2); font-weight: 600; }
-
-/* ==========================================================================
    Trip view (timeline + side panel)
    ========================================================================== */
 .trip { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
@@ -864,47 +852,6 @@ a.sr-only:focus {
   display: flex; align-items: center; justify-content: center;
 }
 
-/* Add next stop */
-.add-stop { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0; }
-.add-stop__rule { width: 100%; display: flex; align-items: center; gap: 12px; }
-.add-stop__rule::before, .add-stop__rule::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-.add-stop__label { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-2); }
-.fab {
-  width: 56px; height: 56px;
-  border-radius: var(--radius-full);
-  background: var(--accent-fill); color: var(--on-accent);
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 8px 20px rgba(183, 0, 17, 0.25);
-  transition: transform 0.15s var(--ease), background-color 0.15s var(--ease);
-}
-.fab:hover { background: var(--accent-hover); transform: scale(1.05); }
-.fab:active { transform: scale(0.96); }
-
-.saved-list { display: flex; flex-direction: column; }
-.saved-list__item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
-.saved-list__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.saved-list__name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.saved-list__sub { font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Mobile sticky action bar inside a trip */
-.action-bar {
-  position: fixed; left: 0; right: 0; z-index: 35;
-  bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
-  display: flex; gap: 12px;
-  padding: 12px var(--gutter);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-}
-.action-bar .btn--primary { flex: 1; }
-@media (min-width: 900px) { .action-bar { bottom: 0; } } /* bottom nav is hidden from 900px */
-@media (min-width: 1024px) { .action-bar { display: none; } }
-/* Keep toasts clear of the action bar while it is showing */
-body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + env(safe-area-inset-bottom)); }
-@media (min-width: 900px) { body:has(.action-bar) .toast { bottom: calc(76px + 16px); } }
-@media (min-width: 1024px) { body:has(.action-bar) .toast { bottom: 32px; } }
-.has-action-bar { padding-bottom: calc(var(--bottomnav-h) + 72px + 40px); }
-@media (min-width: 900px) { .has-action-bar { padding-bottom: 80px; } }
-
 .confirm { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent); }
 .confirm__actions { display: flex; gap: 10px; }
 .confirm__actions .btn { flex: 1; }
@@ -937,30 +884,6 @@ body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + e
 .sheet__body { padding: 0 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
 .sheet__foot { padding: 16px 20px 20px; border-top: 1px solid var(--border); margin-top: 16px; }
 
-.pick-list { display: flex; flex-direction: column; gap: 8px; }
-.pick {
-  width: 100%;
-  display: flex; align-items: center; gap: 12px;
-  padding: 10px;
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  text-align: left;
-  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
-}
-.pick:hover { border-color: var(--border-strong); }
-.pick[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); }
-.pick .photo { width: 56px; height: 56px; flex-shrink: 0; border-radius: var(--radius-sm); }
-.pick__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.pick__check {
-  width: 22px; height: 22px; flex-shrink: 0;
-  border-radius: var(--radius-full);
-  border: 1.5px solid var(--border-strong);
-  display: flex; align-items: center; justify-content: center;
-  color: var(--on-accent);
-}
-.pick[aria-checked='true'] .pick__check { background: var(--accent-fill); border-color: var(--accent-fill); }
-
 /* Trips list */
 .trip-card { position: relative; overflow: hidden; display: flex; flex-direction: column; transition: box-shadow 0.2s var(--ease), transform 0.2s var(--ease); }
 .trip-card__link { text-align: left; font-weight: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; }
@@ -979,13 +902,6 @@ body:has(.action-bar) .toast { bottom: calc(var(--bottomnav-h) + 76px + 16px + e
    Chat planner (#103): chat on the left, the live Plan on the right.
    On a phone the chat fills the screen and the Plan is a bottom sheet.
    ========================================================================== */
-.chat-promo {
-  display: block; margin: 0 0 16px; padding: 12px 16px;
-  border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent);
-  font-weight: 600; text-decoration: none;
-}
-.chat-promo:hover { text-decoration: underline; }
-
 .chat-page { display: grid; gap: 16px; padding-bottom: 72px; }
 .chat-panel { display: flex; flex-direction: column; gap: 12px; min-height: calc(100dvh - var(--topbar-h) - var(--bottomnav-h) - 96px); }
 .chat-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

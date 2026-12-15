@@ -267,7 +267,7 @@
           "chats"
         ],
         "summary": "Create Chat",
-        "description": "Start a chat in a city. No Google or LLM calls.",
+        "description": "Start a chat in a live or beta city (a hidden or unknown one is a 422). No Google or LLM calls.",
         "operationId": "create_chat_api_v1_chats_post",
         "requestBody": {
           "content": {
@@ -779,53 +779,6 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/itineraries/generate": {
-      "post": {
-        "tags": [
-          "itineraries"
-        ],
-        "summary": "Generate Itinerary",
-        "description": "Generate an AI travel itinerary based on target destination, budget, and vibes.\nGuests can plan too (#125), under their own lower limits.\nThis does NOT save it to the DB immediately, allowing client previews first.\n\nRate limited to 5 requests/minute per user: each call fans out to OpenAI and\nmultiple Google Places lookups, making it the most expensive route in the API.\nEach user can also start only OTB_PLANS_PER_USER_PER_DAY Plans a UTC day;\npast that it's a 429 saying when the quota resets.",
-        "operationId": "generate_itinerary_api_v1_itineraries_generate_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ItineraryGenerate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GeneratedItinerary"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
       }
     },
     "/api/v1/itineraries/": {
@@ -1822,8 +1775,18 @@
         "properties": {
           "city": {
             "type": "string",
-            "maxLength": 40,
-            "title": "City"
+            "enum": [
+              "cape-town",
+              "johannesburg",
+              "durban",
+              "pretoria",
+              "stellenbosch",
+              "miami",
+              "london",
+              "tokyo"
+            ],
+            "title": "City",
+            "description": "A live or beta city's slug; a hidden or unknown city gets a 422"
           }
         },
         "type": "object",
@@ -2215,80 +2178,6 @@
         "title": "FallbackEvent",
         "description": "The fallback ladder (#170): 2 partial, 3 can't say, 4 off-topic, 5 emergency, 6 system trouble."
       },
-      "GeneratedItinerary": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Title"
-          },
-          "destination": {
-            "type": "string",
-            "maxLength": 100,
-            "title": "Destination"
-          },
-          "duration_days": {
-            "type": "integer",
-            "maximum": 7.0,
-            "minimum": 1.0,
-            "title": "Duration Days",
-            "default": 1
-          },
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          },
-          "budget": {
-            "type": "string",
-            "enum": [
-              "$",
-              "$$",
-              "$$$"
-            ],
-            "title": "Budget"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Stop"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "demo": {
-            "type": "boolean",
-            "title": "Demo",
-            "description": "True when built from Demo data",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "title",
-          "destination",
-          "budget",
-          "items"
-        ],
-        "title": "GeneratedItinerary",
-        "description": "A Plan from /itineraries/generate: not saved yet."
-      },
       "GuestRequest": {
         "properties": {
           "turnstile_token": {
@@ -2540,62 +2429,6 @@
           "interest"
         ],
         "title": "InterestWeight"
-      },
-      "ItineraryGenerate": {
-        "properties": {
-          "city": {
-            "type": "string",
-            "enum": [
-              "cape-town",
-              "johannesburg",
-              "durban",
-              "pretoria",
-              "stellenbosch",
-              "miami",
-              "london",
-              "tokyo"
-            ],
-            "title": "City",
-            "description": "A live or beta city's slug (e.g. 'cape-town'); see GET /cities"
-          },
-          "budget": {
-            "type": "string",
-            "enum": [
-              "$",
-              "$$",
-              "$$$"
-            ],
-            "title": "Budget",
-            "description": "Budget level ($, $$, or $$$)"
-          },
-          "duration_days": {
-            "type": "integer",
-            "maximum": 7.0,
-            "minimum": 1.0,
-            "title": "Duration Days",
-            "description": "Itinerary length in days (1-7)",
-            "default": 1
-          },
-          "preferences": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Preferences",
-            "description": "Optional comma-separated vibes or preferences (e.g. 'art, vegan, nightlife')"
-          }
-        },
-        "type": "object",
-        "required": [
-          "city",
-          "budget"
-        ],
-        "title": "ItineraryGenerate"
       },
       "ItineraryResponse": {
         "properties": {
@@ -3426,195 +3259,6 @@
           "text"
         ],
         "title": "StatusEvent"
-      },
-      "Stop": {
-        "properties": {
-          "day": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Day",
-            "description": "Day of the Plan, from 1",
-            "default": 1
-          },
-          "time": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 20
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time",
-            "description": "Start time as shown, e.g. '09:00 AM'"
-          },
-          "activity": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Activity"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "estimated_cost": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Estimated Cost",
-            "description": "Whole amount in the Plan's currency",
-            "default": 0
-          },
-          "location": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 300
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          },
-          "google_place_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 300
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Google Place Id"
-          },
-          "verified": {
-            "type": "boolean",
-            "title": "Verified",
-            "description": "True when the place was matched to a real candidate",
-            "default": false
-          },
-          "category": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          },
-          "latitude": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Latitude"
-          },
-          "longitude": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Longitude"
-          },
-          "price_level": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 4.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Level"
-          },
-          "cost_min": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cost Min",
-            "description": "Per person, whole units of the Plan's currency; null when unknown"
-          },
-          "cost_max": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cost Max"
-          },
-          "cost_basis": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "fee_table",
-                  "google_price_range",
-                  "google_price_level",
-                  "category_band",
-                  "default",
-                  "beta_estimate",
-                  "unknown"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cost Basis",
-            "description": "Where the range came from (#96). beta_estimate: a rough estimate; unknown: price not confirmed"
-          }
-        },
-        "type": "object",
-        "required": [
-          "activity"
-        ],
-        "title": "Stop",
-        "description": "One entry in a Plan's items: a place or activity at a time on a day."
       },
       "StopEvent": {
         "properties": {

@@ -1,7 +1,7 @@
 // Compile-time checks that the generated types match what the web relies on.
 // Never imported at runtime; `npm run check:api` type-checks this file.
 
-/** @type {import('./api').Stop} */
+/** @type {import('./api').SavedStop} */
 export const stop = {
   day: 1,
   time: '09:00 AM',

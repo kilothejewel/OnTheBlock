@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Check, ChevronDown, ChevronUp, Heart, Info, LoaderCircle,
-  MapPin, Navigation, Pencil, Plus, RefreshCw, Trash2, X,
+  ArrowLeft, BadgeCheck, CalendarDays, ChevronDown, ChevronUp, Info, MapPin, Navigation, Trash2,
 } from 'lucide-react';
 import GoogleAttribution from './GoogleAttribution';
 import PlacePhoto from './PlacePhoto';
 import { fetchPlaceDetails } from '../lib/placeDetails';
 import { CATEGORY_ICONS } from '../lib/categoryIcons';
 import {
-  BUDGET_LABELS, PERIODS, buildDays, cleanLocation, costLabel, isDemoPlaceId, isGooglePlace, mapsUrl, money, placeCategory, stopCategory,
+  BUDGET_LABELS, buildDays, cleanLocation, costLabel, isDemoPlaceId, isGooglePlace, mapsUrl, money, stopCategory,
 } from '../lib/places';
 
 /* ------------------------------------------------------------------ */
@@ -81,101 +80,15 @@ function StopCard({ item, open, onToggle, currency, details }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Add a saved place to the plan                                        */
-/* ------------------------------------------------------------------ */
-function AddStopSheet({ day, places, initialPlaceId, onAdd, onClose }) {
-  const [placeId, setPlaceId] = useState(initialPlaceId || places[0]?.google_place_id || null);
-  const [period, setPeriod] = useState('Afternoon');
-  const dialogRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onCloseRef.current(); };
-    document.addEventListener('keydown', onKey);
-    dialogRef.current?.focus();
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
-
-  const chosen = places.find((p) => p.google_place_id === placeId);
-
-  return (
-    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="add-stop-title" tabIndex={-1} ref={dialogRef}>
-        <div className="sheet__head">
-          <h2 id="add-stop-title" className="sheet__title">Add a stop to Day {day}</h2>
-          <button type="button" className="btn btn--ghost btn--icon" aria-label="Close" onClick={onClose}>
-            <X size={20} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="sheet__body">
-          <div className="field">
-            <span className="field__label" id="add-stop-when">When?</span>
-            <div className="segmented" role="radiogroup" aria-labelledby="add-stop-when">
-              {PERIODS.map((p) => (
-                <button key={p.id} type="button" role="radio" aria-checked={period === p.id} className="segmented__option" onClick={() => setPeriod(p.id)}>
-                  {p.id}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="field">
-            <span className="field__label" id="add-stop-which">From your Favorites</span>
-            <div className="pick-list" role="radiogroup" aria-labelledby="add-stop-which">
-              {places.map((p) => (
-                <button
-                  key={p.google_place_id}
-                  type="button"
-                  role="radio"
-                  aria-checked={placeId === p.google_place_id}
-                  className="pick"
-                  onClick={() => setPlaceId(p.google_place_id)}
-                >
-                  <PlacePhoto category={placeCategory(p)} seed={p.google_place_id || p.name} src={p.photo_url} iconSize={22} />
-                  <span className="pick__text">
-                    <span className="saved-list__name">{p.name}</span>
-                    {p.address && <span className="saved-list__sub">{p.address}</span>}
-                  </span>
-                  <span className="pick__check" aria-hidden="true">{placeId === p.google_place_id && <Check size={14} strokeWidth={3} />}</span>
-                </button>
-              ))}
-            </div>
-            {places.some((p) => isGooglePlace(p.google_place_id)) && <GoogleAttribution className="sheet__attribution" />}
-          </div>
-        </div>
-
-        <div className="sheet__foot">
-          <button type="button" className="btn btn--primary btn--lg btn--block" disabled={!chosen} onClick={() => onAdd(chosen, period)}>
-            <Plus size={18} aria-hidden="true" /> Add to {period.toLowerCase()}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* The trip screen                                                     */
 /* ------------------------------------------------------------------ */
-export default function TripView({
-  itinerary, mode, savedHotspots = [], busy = false,
-  onSave, onRegenerate, onEditRequest, onAddStop,
-  onBack, onDelete,
-}) {
-  const isPreview = mode === 'preview';
+// A saved Plan from History. New Plans are made and reviewed in the chat (#118).
+export default function TripView({ itinerary, onBack, onDelete }) {
   const currency = itinerary.currency || 'USD';
   const isDemo = Boolean(itinerary.demo) || (itinerary.items || []).some((i) => isDemoPlaceId(i.google_place_id));
   const days = useMemo(() => buildDays(itinerary), [itinerary]);
   const [dayIdx, setDayIdx] = useState(0);
   const [openKeys, setOpenKeys] = useState(() => new Set());
-  const [sheet, setSheet] = useState(null); // { placeId } when open
   const [confirmDelete, setConfirmDelete] = useState(false);
   // place id -> display details, fetched once for the whole Plan (one batched request).
   const [details, setDetails] = useState(() => new Map());
@@ -196,7 +109,6 @@ export default function TripView({
   const tripTotal = days.reduce((t, d) => t + d.total, 0);
   const maxDayTotal = Math.max(1, ...days.map((d) => d.total));
   const stopCount = days.reduce((t, d) => t + d.items.length, 0);
-  const canAdd = isPreview && savedHotspots.length > 0;
 
   const pickDay = (i) => { setDayIdx(i); setOpenKeys(new Set()); };
   const toggle = (key) => setOpenKeys((prev) => {
@@ -206,21 +118,6 @@ export default function TripView({
   });
 
   const dayTabLabel = (d) => `${d.items.length} ${d.items.length === 1 ? 'stop' : 'stops'} · ${money(d.total, currency) || '—'}`;
-
-  const actionsPreview = (
-    <>
-      <button type="button" className="btn btn--primary btn--lg btn--block" onClick={onSave} disabled={busy}>
-        <Heart size={18} aria-hidden="true" /> Save to History
-      </button>
-      <button type="button" className="btn btn--outline btn--lg btn--block" onClick={onRegenerate} disabled={busy}>
-        {busy ? <LoaderCircle size={18} className="spinner" aria-hidden="true" /> : <RefreshCw size={18} aria-hidden="true" />}
-        {busy ? 'Rebuilding…' : 'Regenerate'}
-      </button>
-      <button type="button" className="btn btn--ghost btn--block" onClick={onEditRequest} disabled={busy}>
-        <Pencil size={16} aria-hidden="true" /> Change city or budget
-      </button>
-    </>
-  );
 
   const deleteBlock = confirmDelete ? (
     <div className="confirm" role="alertdialog" aria-labelledby="confirm-delete-text">
@@ -237,16 +134,14 @@ export default function TripView({
   );
 
   return (
-    <div className={`trip ${isPreview ? 'has-action-bar' : ''}`}>
+    <div className="trip">
       <div className="trip__main">
-        {!isPreview && (
-          <button type="button" className="btn btn--ghost trip__back" onClick={onBack}>
-            <ArrowLeft size={18} aria-hidden="true" /> All plans
-          </button>
-        )}
+        <button type="button" className="btn btn--ghost trip__back" onClick={onBack}>
+          <ArrowLeft size={18} aria-hidden="true" /> All plans
+        </button>
 
         <header className="trip__header">
-          <span className="eyebrow">{isPreview ? 'Your plan · not saved yet' : 'Saved plan'}</span>
+          <span className="eyebrow">Saved plan</span>
           <h1 className="page-title">{itinerary.title}</h1>
           <div className="trip__meta">
             <span className="trip__meta-item"><MapPin size={16} aria-hidden="true" /> {itinerary.destination}</span>
@@ -256,7 +151,7 @@ export default function TripView({
             <span>{stopCount} {stopCount === 1 ? 'stop' : 'stops'}</span>
             <span className="badge">{itinerary.budget} {BUDGET_LABELS[itinerary.budget] || ''}</span>
           </div>
-          {!isPreview && itinerary.created_at && (
+          {itinerary.created_at && (
             <span className="muted" style={{ fontSize: 14 }}>
               <CalendarDays size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} />
               Saved {new Date(itinerary.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -327,27 +222,7 @@ export default function TripView({
           ))}
         </section>
 
-        {/* Add next stop (only before saving: saved trips can't be edited yet) */}
-        {isPreview && (
-          <section className="add-stop">
-            <div className="add-stop__rule"><span className="add-stop__label">Add next stop</span></div>
-            <button
-              type="button"
-              className="fab"
-              aria-label={`Add a Favorite to Day ${current.day}`}
-              disabled={!canAdd}
-              onClick={() => setSheet({ placeId: null })}
-              style={!canAdd ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
-            >
-              <Plus size={26} aria-hidden="true" />
-            </button>
-            <span className="muted" style={{ fontSize: 14, textAlign: 'center' }}>
-              {canAdd ? 'Pick from your Favorites' : 'Add Favorites in Discover to use them here'}
-            </span>
-          </section>
-        )}
-
-        {!isPreview && <div className="only-narrow">{deleteBlock}</div>}
+        <div className="only-narrow">{deleteBlock}</div>
       </div>
 
       {/* Desktop side panel */}
@@ -375,56 +250,12 @@ export default function TripView({
             </div>
           )}
           <div className="summary__actions">
-            {isPreview ? actionsPreview : deleteBlock}
+            {deleteBlock}
           </div>
         </section>
 
-        {isPreview && savedHotspots.length > 0 && (
-          <section className="card card--pad">
-            <h2 className="section-title" style={{ fontSize: 18 }}>Add from saved</h2>
-            <p className="muted" style={{ fontSize: 14, margin: '4px 0 8px' }}>Drop a favourite into Day {current.day}.</p>
-            <div className="saved-list">
-              {savedHotspots.slice(0, 5).map((p) => (
-                <div key={p.google_place_id} className="saved-list__item">
-                  <div className="saved-list__text">
-                    <span className="saved-list__name">{p.name}</span>
-                    {p.address && <span className="saved-list__sub">{p.address}</span>}
-                  </div>
-                  <button type="button" className="btn btn--outline" style={{ minHeight: 36, padding: '0 12px', fontSize: 13 }} aria-label={`Add ${p.name}`} onClick={() => setSheet({ placeId: p.google_place_id })}>
-                    <Plus size={14} aria-hidden="true" /> Add
-                  </button>
-                </div>
-              ))}
-            </div>
-            {savedHotspots.slice(0, 5).some((p) => isGooglePlace(p.google_place_id)) && <GoogleAttribution className="saved-list__attribution" />}
-          </section>
-        )}
       </aside>
 
-      {/* Phone action bar */}
-      {isPreview && (
-        <div className="action-bar">
-          <button type="button" className="btn btn--outline btn--lg btn--icon" aria-label="Regenerate plan" onClick={onRegenerate} disabled={busy}>
-            {busy ? <LoaderCircle size={20} className="spinner" aria-hidden="true" /> : <RefreshCw size={20} aria-hidden="true" />}
-          </button>
-          <button type="button" className="btn btn--outline btn--lg btn--icon" aria-label="Change city or budget" onClick={onEditRequest} disabled={busy}>
-            <Pencil size={18} aria-hidden="true" />
-          </button>
-          <button type="button" className="btn btn--primary btn--lg" onClick={onSave} disabled={busy}>
-            <Heart size={18} aria-hidden="true" /> Save to History
-          </button>
-        </div>
-      )}
-
-      {sheet && (
-        <AddStopSheet
-          day={current.day}
-          places={savedHotspots}
-          initialPlaceId={sheet.placeId}
-          onClose={() => setSheet(null)}
-          onAdd={(place, period) => { onAddStop(place, current.day, period); setSheet(null); }}
-        />
-      )}
     </div>
   );
 }

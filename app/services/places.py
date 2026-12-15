@@ -8,7 +8,7 @@ from app.core.cities import City
 from app.core.config import settings
 from app.core.http_client import get_http_client
 from app.core.observability import count_call
-from app.services.demo_places import demo_search, demo_slot
+from app.services.demo_places import demo_search
 
 PLACES_API = "https://places.googleapis.com/v1"
 
@@ -44,8 +44,6 @@ PRICE_LEVELS = {
     "PRICE_LEVEL_VERY_EXPENSIVE": 4,
 }
 
-# Budget tier -> acceptable price levels. Places with no price level are kept.
-BUDGET_PRICE_RANGES = {"$": (0, 1), "$$": (1, 2), "$$$": (2, 4)}
 
 # Place ids are URL-safe tokens; checking them keeps request paths well-formed.
 PLACE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,300}$")
@@ -167,28 +165,6 @@ class GooglePlacesService:
             if item.get("id") and photos:
                 self._remember(self._photo_refs, item["id"], photos[0])
         return places
-
-    async def search_places_for_slot(
-        self, city: City, category: str, budget: str, max_results: int = 5
-    ) -> List[Dict[str, Any]]:
-        """
-        Candidates for one itinerary slot (e.g. "breakfast", "nightlife") in a
-        city, filtered to the budget tier and sorted by rating (unrated last).
-        """
-        if not self.live:
-            return demo_slot(city, category)[:max_results]
-
-        places = await self.search_places(f"best {category} spots", city)
-        min_price, max_price = BUDGET_PRICE_RANGES.get(budget, (0, 4))
-        in_budget = [
-            p for p in places
-            if p["price_level"] is None or min_price <= p["price_level"] <= max_price
-        ]
-        in_budget.sort(
-            key=lambda p: (p["rating"] is not None, p["rating"] or 0),
-            reverse=True,
-        )
-        return in_budget[:max_results]
 
     async def get_details(self, place_ids: List[str], db=None, pool: str = "users") -> List[Dict[str, Any]]:
         """

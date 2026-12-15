@@ -37,8 +37,6 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: Optional[str] = None
     POSTGRES_DB: Optional[str] = None
 
-    #OpenAI Settings (optional: without a key, itineraries use demo data)
-
     #Google Places Settings (optional: without a key, places use demo data)
     GOOGLE_PLACES_API_KEY: Optional[str] = None
     # One key per Google Cloud project (#44), so each project's console quota

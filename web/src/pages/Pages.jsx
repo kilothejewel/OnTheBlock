@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { MapPinOff } from 'lucide-react';
 import DiscoverView from '../components/DiscoverView';
-import { EmptyState, RetryPanel } from '../components/Feedback';
-import { GeneratingState, PlannerForm } from '../components/PlannerView';
+import { EmptyState } from '../components/Feedback';
 import TripView from '../components/TripView';
 import { SavedView, TripsView } from '../components/CollectionViews';
-import { cityBySlug, useCities } from '../lib/cities';
 import { useAccountPrompt, useLibrary, usePlanning, useSession } from '../state/contexts';
 import { useRequireSignIn } from '../state/useRequireSignIn';
 
@@ -34,67 +32,6 @@ export function DiscoverPage() {
       savedHotspots={savedHotspots}
       onToggleSave={requireSignIn(toggleSaveHotspot, 'Create a free account to keep places in Favorites.')}
     />
-  );
-}
-
-export function PlanPage() {
-  const planning = usePlanning();
-  const cities = useCities();
-  const { savedHotspots } = useLibrary();
-  const requireSignIn = useRequireSignIn();
-  const { noteEngagement } = useAccountPrompt();
-  const navigate = useNavigate();
-
-  // /plan/{city} (#89): choosing a city in the search box opens a new Plan there.
-  const { city: cityParam } = useParams();
-  const { city, changeCity, clearPreview } = planning;
-  const known = cityParam ? cityBySlug(cities, cityParam) : null;
-  useEffect(() => {
-    if (known && known.slug !== city) {
-      changeCity(known.slug);
-      clearPreview();
-    }
-  }, [known, city, changeCity, clearPreview]);
-
-  if (cityParam && cities.length > 0 && !known) return <Navigate to="/plan" replace />;
-
-  if (planning.generating) {
-    return <GeneratingState destination={cityBySlug(cities, planning.city)?.name} duration={planning.duration} />;
-  }
-  if (planning.previewItinerary) {
-    return (
-      <TripView
-        key={planning.previewItinerary.title}
-        itinerary={planning.previewItinerary}
-        mode="preview"
-        savedHotspots={savedHotspots}
-        busy={planning.generating || planning.savingTrip}
-        onSave={requireSignIn(async () => {
-          const saved = await planning.savePlan();
-          if (saved) navigate(`/history/${saved.id}`);
-        }, 'Create a free account to save this plan to History.')}
-        onRegenerate={() => planning.generate()}
-        onEditRequest={() => { planning.clearPreview(); window.scrollTo({ top: 0 }); }}
-        onAddStop={planning.addStop}
-      />
-    );
-  }
-  return (
-    <>
-      {planning.planError && (
-        <RetryPanel message={planning.planError.message} onRetry={() => planning.generate()} busy={planning.generating} />
-      )}
-      <Link className="chat-promo" to={`/chat/${planning.city}`}>
-        New: plan by chatting. Tell us your budget and what you're into →
-      </Link>
-      <PlannerForm
-      budget={planning.budget} setBudget={planning.setBudget}
-      duration={planning.duration} setDuration={planning.setDuration}
-      preferences={planning.preferences} setPreferences={planning.setPreferences}
-      onSubmit={(e) => { if (e) e.preventDefault(); noteEngagement(); planning.generate(); }}
-      generating={planning.generating}
-      />
-    </>
   );
 }
 
@@ -147,7 +84,6 @@ export function TripPage() {
     <TripView
       key={trip.id}
       itinerary={trip}
-      mode="saved"
       onBack={() => navigate('/history')}
       onDelete={async (tripToDelete) => {
         if (await deleteTrip(tripToDelete)) navigate('/history', { replace: true });

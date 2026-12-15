@@ -14,11 +14,13 @@ from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.cities import PlannableCity
+
 from app.schemas.chat import MAX_MESSAGE_CHARS
 
 
 class ChatCreate(BaseModel):
-    city: str = Field(max_length=40)
+    city: PlannableCity = Field(description="A live or beta city's slug; a hidden or unknown city gets a 422")
 
 
 class ChipIn(BaseModel):

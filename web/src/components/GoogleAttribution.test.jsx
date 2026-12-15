@@ -82,20 +82,4 @@ describe('the Google Maps attribution', () => {
     render(<TripView itinerary={{ ...plan([stop('mock_cape-town_1')]), demo: true }} mode="saved" onBack={() => {}} onDelete={() => {}} />);
     expect(attributions()).toHaveLength(0);
   });
-
-  it('credits saved Google places offered on an unsaved Plan', () => {
-    render(
-      <TripView
-        itinerary={plan([stop(null, { address: null })])}
-        mode="preview"
-        savedHotspots={[GOOGLE_PLACE]}
-        onSave={() => {}}
-        onRegenerate={() => {}}
-        onEditRequest={() => {}}
-        onAddStop={() => {}}
-      />,
-    );
-    const panel = screen.getByRole('heading', { name: 'Add from saved' }).closest('section');
-    expect(within(panel).getByText('Google Maps')).toBeTruthy();
-  });
 });

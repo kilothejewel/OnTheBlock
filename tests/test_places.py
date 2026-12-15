@@ -199,48 +199,6 @@ def test_unknown_city_is_rejected(client, auth_headers):
     assert resp.status_code == 422
 
 
-def test_demo_itinerary_matches_city_and_currency(client, auth_headers):
-    resp = client.post(
-        "/api/v1/itineraries/generate",
-        json={"city": "cape-town", "budget": "$$", "duration_days": 2, "preferences": "food, nightlife"},
-        headers=auth_headers,
-    )
-    assert resp.status_code == 200
-    plan = resp.json()
-    assert plan["destination"] == "Cape Town"
-    assert plan["currency"] == "ZAR"
-    assert plan["demo"] is True
-    assert all(item["address"].endswith("Cape Town") for item in plan["items"])
-    assert any(item["activity"] == "Night out" for item in plan["items"])
-
-    for day in (1, 2):
-        meals = [i["location"] for i in plan["items"] if i["day"] == day and i["activity"] in ("Lunch", "Dinner")]
-        assert len(meals) == len(set(meals)), "lunch and dinner should be different places"
-
-
-def test_barbecue_does_not_count_as_nightlife(client, auth_headers):
-    resp = client.post(
-        "/api/v1/itineraries/generate",
-        json={"city": "johannesburg", "budget": "$", "duration_days": 1, "preferences": "barbecue"},
-        headers=auth_headers,
-    )
-    assert all(item["activity"] != "Night out" for item in resp.json()["items"])
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"city": "tokyo", "budget": "lots", "duration_days": 1},
-        {"city": "tokyo", "budget": "$", "duration_days": 9},
-        {"city": "atlantis", "budget": "$", "duration_days": 1},
-        {"city": "tokyo", "budget": "$", "duration_days": 1, "preferences": "x" * 201},
-    ],
-)
-def test_generate_rejects_invalid_requests(client, auth_headers, payload):
-    resp = client.post("/api/v1/itineraries/generate", json=payload, headers=auth_headers)
-    assert resp.status_code == 422
-
-
 def test_saved_itinerary_keeps_city_and_currency(client, auth_headers, seed_trip):
     trip_id = seed_trip(title="A day out in Tokyo", destination="Tokyo", budget="$", city="tokyo", currency="JPY",
                         items=[{"day": 1, "activity": "Explore", "estimated_cost": 1500}])
@@ -308,16 +266,6 @@ def test_discover_search_stops_at_the_real_guard_limit(client, auth_headers, liv
 
     assert codes == [200, 200, 503]
     assert len(live_google) == 2
-
-
-def test_the_planners_slot_search_goes_through_the_same_guard(live_google, monkeypatch):
-    from app.services.places import SearchQuotaReached
-    from app.services.quota import quota
-    monkeypatch.setattr(quota, "take", lambda resource, n=1, pool="users": False)
-
-    with pytest.raises(SearchQuotaReached):
-        asyncio.run(places_service.search_places_for_slot(get_city("cape-town"), "breakfast", "$$"))
-    assert live_google == []
 
 
 def test_demo_search_without_a_key_uses_no_quota(client, auth_headers, monkeypatch):

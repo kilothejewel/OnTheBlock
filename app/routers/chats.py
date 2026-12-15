@@ -86,9 +86,7 @@ def _latest_brief(db: Session, chat: Chat) -> BriefVersion:
 
 @router.post("", response_model=ChatDetail, status_code=status.HTTP_201_CREATED)
 def create_chat(body: ChatCreate, db: Session = Depends(get_db), actor: User = Depends(get_actor)) -> ChatDetail:
-    """Start a chat in a city. No Google or LLM calls."""
-    if body.city not in CITIES:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Unknown city {body.city!r}")
+    """Start a chat in a live or beta city (a hidden or unknown one is a 422). No Google or LLM calls."""
     chat = Chat(user_id=actor.id, city=body.city, state="collecting")
     db.add(chat)
     db.flush()

@@ -31,15 +31,14 @@ def test_plans_saved_before_stops_were_typed_still_load(client, auth_headers, db
     assert items[2]["activity"] == ""
 
 
-def test_openapi_shows_the_stop_and_a_typed_generate_response(client):
+def test_openapi_shows_the_stop_and_the_save_body(client):
     schema = client.get("/api/v1/openapi.json").json()
 
-    stop = schema["components"]["schemas"]["Stop"]
+    stop = schema["components"]["schemas"]["SavedStop"]
     assert {"day", "activity", "estimated_cost", "google_place_id", "verified", "category"} <= set(stop["properties"])
-    assert stop["properties"]["estimated_cost"]["minimum"] == 0
+    assert stop["properties"]["cost_min"]["anyOf"][0]["minimum"] == 0
 
-    generated = schema["paths"]["/api/v1/itineraries/generate"]["post"]["responses"]["200"]
-    assert generated["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/GeneratedItinerary"}
+    assert "/api/v1/itineraries/generate" not in schema["paths"]  # the form planner is retired (#118)
 
     save = schema["paths"]["/api/v1/itineraries/"]["post"]["requestBody"]["content"]["application/json"]["schema"]
     assert save == {"$ref": "#/components/schemas/PlanSave"}

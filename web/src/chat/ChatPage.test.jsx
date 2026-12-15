@@ -78,7 +78,7 @@ afterEach(() => {
 describe('the chat planner', () => {
   it('plans without an account: a guest session, a new chat, and the Plan streams in with its total', async () => {
     const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, PLAN_STREAM, 'text/event-stream'] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
 
@@ -111,7 +111,7 @@ describe('the chat planner', () => {
       { type: 'plan.stop', stop: STOP(2, 'La Colombe', { cost_min: null, cost_max: null }) },
       { type: 'plan.done', plan_version_id: 'pv-1', title: 'A day', total_min: 110, total_max: 110, currency: 'ZAR', notes: [] },
     ]), 'text/event-stream'] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     expect(await screen.findByText('Transport not confirmed')).toBeTruthy();
     expect(screen.getByText('Up to R490 left')).toBeTruthy();
@@ -124,14 +124,14 @@ describe('the chat planner', () => {
       { type: 'plan.done', plan_version_id: 'pv-1', title: 'A green day', total_min: 0, total_max: 0, currency: 'ZAR', notes: [], demo },
     ]);
     fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, stream(false), 'text/event-stream'] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     expect(await screen.findByText('Not confirmed')).toBeTruthy();
     expect(screen.getByText('Hours not confirmed')).toBeTruthy();
     cleanup();
 
     fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, stream(true), 'text/event-stream'] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     expect(await screen.findByText('Demo: sample places, not checked live.')).toBeTruthy();
     expect(screen.queryByText('Not confirmed')).toBeNull();
@@ -144,7 +144,7 @@ describe('the chat planner', () => {
       { label: 'Food', payload: { field: 'interests', value: ['food'] } },
       { label: 'Clubbing', payload: { field: 'interests', value: ['clubbing'] } }] }]);
     const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': ({ calls: c }) => [200, c.filter((x) => x.key.endsWith('/messages')).length === 1 ? ask : sse([]), 'text/event-stream'] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.change(await screen.findByLabelText('Message'), { target: { value: 'hi' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -164,7 +164,7 @@ describe('the chat planner', () => {
         ? [200, sse([{ type: 'error', code: 'server_error', message: 'Something went wrong on our side. Please try again.', retryable: true }]), 'text/event-stream']
         : [200, PLAN_STREAM, 'text/event-stream'];
     } });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     fireEvent.click(await screen.findByRole('button', { name: /try again/i }));
@@ -183,7 +183,7 @@ describe('the chat planner', () => {
         intro: 'A green day in Cape Town', total_min: 0, total_max: 0, notes: [],
         stops: [{ slot_id: 's1', slot_kind: 'activity', day: 1, start_time: '09:00', end_time: '12:00', title: 'Kirstenbosch',
           description: 'Gardens on the mountain.', cost_min: 0, cost_max: 0, cost_basis: 'fee_table', badges: [], google_place_id: 'ChIJk' }] } }] }] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     expect(await screen.findByText('Nature day, R1000')).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Kirstenbosch' })).toBeTruthy();
@@ -196,7 +196,7 @@ describe('the chat planner', () => {
       : [200, PLAN_STREAM, 'text/event-stream']),
     'POST /itineraries/': [200, { id: 7, title: 'A green day in Cape Town', destination: 'Cape Town', budget: 'R1,000 pp',
       duration_days: 1, city: 'cape-town', currency: 'ZAR', items: [], user_id: 1, created_at: '2026-12-03T08:00:00' }] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Save to History' }));
@@ -234,7 +234,7 @@ describe('the chat planner', () => {
       'POST /chats/chat-1/messages': ({ body }) => [200, body.action ? changed : PLAN_STREAM, 'text/event-stream'],
       'POST /chats/chat-1/revert': [201, { id: 'pv-3' }],
       'GET /chats/chat-1': [200, restored] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Make it cheaper' }));
@@ -250,7 +250,7 @@ describe('the chat planner', () => {
 
   it('limits a message to 500 characters', async () => {
     fakeApi(BASE);
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
     expect((await screen.findByLabelText('Message')).getAttribute('maxlength')).toBe('500');
   });
 });

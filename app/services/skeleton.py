@@ -102,7 +102,7 @@ def _top(brief: Brief, kind: str) -> Optional[str]:
 def _fixed(brief: Brief, start: datetime, end: datetime, sunset_at: datetime) -> List[Slot]:
     """The Mode's meals and nightlife, before trimming to the window."""
     day = brief.date
-    wants_nightlife = bool(_ranked(brief, "nightlife"))
+    nightlife_wanted = bool(_ranked(brief, "nightlife"))
     slots: List[Slot] = []
 
     def add(kind: Kind, at: datetime, minutes: int, interest: Optional[str], required: bool, until: Optional[datetime] = None):
@@ -117,13 +117,13 @@ def _fixed(brief: Brief, start: datetime, end: datetime, sunset_at: datetime) ->
         # Dinner with the sunset: from 15 min before it, kept between 18:00 and 19:30.
         dinner = min(max(sunset_at - timedelta(minutes=15), _at(day, time(18, 0))), _at(day, time(19, 30)))
         add("dinner", dinner, LENGTH["dinner"], _top(brief, "dinner"), True)
-        if wants_nightlife:
+        if nightlife_wanted:
             at = max(_at(day, NIGHTLIFE_FROM), dinner + timedelta(minutes=LENGTH["dinner"] + 30))
             add("nightlife", at, 0, _top(brief, "nightlife"), True, until=end)
     else:  # night
         add("dinner", start, LENGTH["dinner"], _top(brief, "dinner"), True)
         drinks = start + timedelta(minutes=LENGTH["dinner"])
-        if wants_nightlife:
+        if nightlife_wanted:
             nightlife = max(_at(day, NIGHTLIFE_FROM, after=start), drinks + timedelta(minutes=LENGTH["drinks"]))
             add("drinks", drinks, 0, None, False, until=nightlife)
             add("nightlife", nightlife, 0, _top(brief, "nightlife"), True, until=end)

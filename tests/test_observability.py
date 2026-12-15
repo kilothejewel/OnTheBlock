@@ -96,40 +96,18 @@ class TestCallCounts:
         search, health = request_logs(caplog)[-2:]
         assert (search.google_calls, health.google_calls) == (1, 0)
 
-    def test_plan_generation_logs_its_google_and_llm_calls_by_provider(self, client, auth_headers, monkeypatch, caplog, outbound_http):
-        from app.services import itinerary as itinerary_module
+    def test_a_demo_plan_makes_no_calls(self, client, auth_headers, caplog, monkeypatch):
+        import app.schemas.brief as brief_module
+        from datetime import datetime, timezone
+        from tests.test_chats import fill_brief, new_chat
 
-        async def fake_slot(city, category, budget, max_results=5):
-            observability.count_call("google")
-            return [{"google_place_id": f"ChIJ{category}0001", "name": f"A {category} place", "rating": 4.5}]
-
-        from app.services.llm import GroqLLMClient, LLMChain
-
-        class AllowAll:
-            def take(self, *args, **kwargs):
-                return True
-
-        composed = {"title": "t", "stops": {f"s{n}": {"choice": f"s{n}c1", "title": "A place", "why": "Good.", "tip": None} for n in (1, 2, 3)}}
-        outbound_http.respond_with(lambda request: httpx.Response(200, json={
-            "choices": [{"message": {"content": json.dumps(composed)}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}))
-        monkeypatch.setattr(itinerary_module.places_service, "search_places_for_slot", fake_slot)
-        monkeypatch.setattr(itinerary_module.places_service, "api_key", "test-key")
-        monkeypatch.setattr(itinerary_module, "llm", LLMChain([GroqLLMClient(api_key="qk")], quota=AllowAll()))
+        monkeypatch.setattr(brief_module, "utc_now", lambda: datetime(2026, 12, 3, 8, 0, tzinfo=timezone.utc))
         caplog.set_level(logging.INFO)
-
-        resp = client.post("/api/v1/itineraries/generate", json={"city": "cape-town", "budget": "$$", "duration_days": 1}, headers=auth_headers)
-
-        assert resp.status_code == 200, resp.text
-        [plan] = [r for r in caplog.records if r.getMessage() == "plan generated"]
-        assert plan.google_calls == 3  # breakfast, lunch, dinner
-        assert plan.llm_calls == {"groq": 1}
-        assert plan.request_id == resp.headers[REQUEST_ID_HEADER]
-
-    def test_a_demo_plan_makes_no_calls(self, client, auth_headers, caplog):
-        caplog.set_level(logging.INFO)
-        client.post("/api/v1/itineraries/generate", json={"city": "durban", "budget": "$", "duration_days": 1}, headers=auth_headers)
-        [plan] = [r for r in caplog.records if r.getMessage() == "plan generated"]
-        assert (plan.google_calls, plan.llm_calls, plan.demo) == (0, {}, True)
+        fill_brief(client, auth_headers, new_chat(client, auth_headers, city="durban")["id"])
+        [plan] = [r for r in caplog.records if r.getMessage() == "plan made"]
+        assert (plan.provider, plan.demo) == ("rules", True)
+        planned = request_logs(caplog)[-1]  # the message that ran the planner
+        assert (planned.google_calls, planned.llm_calls) == (0, {})
 
 
 class TestErrorTracking:

@@ -144,7 +144,7 @@ export interface paths {
         put?: never;
         /**
          * Create Chat
-         * @description Start a chat in a city. No Google or LLM calls.
+         * @description Start a chat in a live or beta city (a hidden or unknown one is a 422). No Google or LLM calls.
          */
         post: operations["create_chat_api_v1_chats_post"];
         delete?: never;
@@ -334,33 +334,6 @@ export interface paths {
          * @description Remove a hotspot from the current user's favorites.
          */
         delete: operations["delete_saved_hotspot_api_v1_hotspots__google_place_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/itineraries/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate Itinerary
-         * @description Generate an AI travel itinerary based on target destination, budget, and vibes.
-         *     Guests can plan too (#125), under their own lower limits.
-         *     This does NOT save it to the DB immediately, allowing client previews first.
-         *
-         *     Rate limited to 5 requests/minute per user: each call fans out to OpenAI and
-         *     multiple Google Places lookups, making it the most expensive route in the API.
-         *     Each user can also start only OTB_PLANS_PER_USER_PER_DAY Plans a UTC day;
-         *     past that it's a 429 saying when the quota resets.
-         */
-        post: operations["generate_itinerary_api_v1_itineraries_generate_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -731,8 +704,12 @@ export interface components {
         };
         /** ChatCreate */
         ChatCreate: {
-            /** City */
-            city: string;
+            /**
+             * City
+             * @description A live or beta city's slug; a hidden or unknown city gets a 422
+             * @enum {string}
+             */
+            city: "cape-town" | "johannesburg" | "durban" | "pretoria" | "stellenbosch" | "miami" | "london" | "tokyo";
         };
         /** ChatDetail */
         ChatDetail: {
@@ -914,38 +891,6 @@ export interface components {
              */
             sources?: components["schemas"]["AnswerSource"][];
         };
-        /**
-         * GeneratedItinerary
-         * @description A Plan from /itineraries/generate: not saved yet.
-         */
-        GeneratedItinerary: {
-            /** Title */
-            title: string;
-            /** Destination */
-            destination: string;
-            /**
-             * Duration Days
-             * @default 1
-             */
-            duration_days?: number;
-            /** City */
-            city?: string | null;
-            /** Currency */
-            currency?: string | null;
-            /**
-             * Budget
-             * @enum {string}
-             */
-            budget: "$" | "$$" | "$$$";
-            /** Items */
-            items: components["schemas"]["Stop"][];
-            /**
-             * Demo
-             * @description True when built from Demo data
-             * @default false
-             */
-            demo?: boolean;
-        };
         /** GuestRequest */
         GuestRequest: {
             /** Turnstile Token */
@@ -1014,32 +959,6 @@ export interface components {
              * @default 1
              */
             weight?: number;
-        };
-        /** ItineraryGenerate */
-        ItineraryGenerate: {
-            /**
-             * City
-             * @description A live or beta city's slug (e.g. 'cape-town'); see GET /cities
-             * @enum {string}
-             */
-            city: "cape-town" | "johannesburg" | "durban" | "pretoria" | "stellenbosch" | "miami" | "london" | "tokyo";
-            /**
-             * Budget
-             * @description Budget level ($, $$, or $$$)
-             * @enum {string}
-             */
-            budget: "$" | "$$" | "$$$";
-            /**
-             * Duration Days
-             * @description Itinerary length in days (1-7)
-             * @default 1
-             */
-            duration_days?: number;
-            /**
-             * Preferences
-             * @description Optional comma-separated vibes or preferences (e.g. 'art, vegan, nightlife')
-             */
-            preferences?: string | null;
         };
         /** ItineraryResponse */
         ItineraryResponse: {
@@ -1360,65 +1279,6 @@ export interface components {
             type: "status";
             /** Text */
             text: string;
-        };
-        /**
-         * Stop
-         * @description One entry in a Plan's items: a place or activity at a time on a day.
-         */
-        Stop: {
-            /**
-             * Day
-             * @description Day of the Plan, from 1
-             * @default 1
-             */
-            day?: number;
-            /**
-             * Time
-             * @description Start time as shown, e.g. '09:00 AM'
-             */
-            time?: string | null;
-            /** Activity */
-            activity: string;
-            /** Description */
-            description?: string | null;
-            /**
-             * Estimated Cost
-             * @description Whole amount in the Plan's currency
-             * @default 0
-             */
-            estimated_cost?: number;
-            /** Location */
-            location?: string | null;
-            /** Address */
-            address?: string | null;
-            /** Google Place Id */
-            google_place_id?: string | null;
-            /**
-             * Verified
-             * @description True when the place was matched to a real candidate
-             * @default false
-             */
-            verified?: boolean;
-            /** Category */
-            category?: string | null;
-            /** Latitude */
-            latitude?: number | null;
-            /** Longitude */
-            longitude?: number | null;
-            /** Price Level */
-            price_level?: number | null;
-            /**
-             * Cost Min
-             * @description Per person, whole units of the Plan's currency; null when unknown
-             */
-            cost_min?: number | null;
-            /** Cost Max */
-            cost_max?: number | null;
-            /**
-             * Cost Basis
-             * @description Where the range came from (#96). beta_estimate: a rough estimate; unknown: price not confirmed
-             */
-            cost_basis?: ("fee_table" | "google_price_range" | "google_price_level" | "category_band" | "default" | "beta_estimate" | "unknown") | null;
         };
         /** StopEvent */
         StopEvent: {
@@ -2130,39 +1990,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    generate_itinerary_api_v1_itineraries_generate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ItineraryGenerate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedItinerary"];
-                };
             };
             /** @description Validation Error */
             422: {

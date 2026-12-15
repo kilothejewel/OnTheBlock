@@ -2,12 +2,10 @@
 //
 // The API's types are generated from its OpenAPI schema into ./api-types.ts
 // (`npm run gen:api`; CI fails when they're out of date). Use them in JSDoc:
-//   /** @type {import('./api').Stop} */
+//   /** @type {import('./api').SavedStop} */
 
 /** @typedef {import('./api-types').components['schemas']} Schemas */
-/** @typedef {Schemas['Stop']} Stop  One entry in a Plan */
 /** @typedef {Schemas['SavedStop']} SavedStop  A Stop read back from a saved Plan */
-/** @typedef {Schemas['GeneratedItinerary']} GeneratedPlan  POST /itineraries/generate */
 /** @typedef {Schemas['PlanSave']} PlanToSave  POST /itineraries/: a chat's Plan version id, never its Stops (#101) */
 /** @typedef {Schemas['ItineraryResponse']} SavedPlan  A Plan in Trips */
 /** @typedef {Schemas['Brief']} Brief  What someone wants from a Plan (GLOSSARY) */

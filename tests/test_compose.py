@@ -191,11 +191,10 @@ def test_a_slot_without_snippets_has_no_source_refs_field():
     assert "source_refs" not in schema["properties"]["stops"]["properties"]["s1"]["properties"]
 
 
-def test_the_old_unverified_path_is_gone():
-    from app.services import itinerary
+def test_the_old_form_planner_is_gone():
+    import importlib.util
 
-    assert not hasattr(itinerary.ItineraryService, "_validate_and_enrich_items")
-    assert "[Unverified]" not in open(itinerary.__file__, encoding="utf-8").read()
+    assert importlib.util.find_spec("app.services.itinerary") is None  # retired (#118)
     assert not hasattr(llm_module, "AsyncOpenAI")
 
 

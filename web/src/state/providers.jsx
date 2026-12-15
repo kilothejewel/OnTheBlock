@@ -4,9 +4,8 @@ import AuthSheet from '../components/AuthSheet';
 import { apiFetch } from '../lib/api';
 import { useServerWaking } from '../lib/useServerWaking';
 import { cityBySlug, rememberCity, storedCity, useCities } from '../lib/cities';
-import { PERIODS } from '../lib/places';
 import { countEngagement, shouldShowSoftPrompt, snoozeSoftPrompt, softPromptSnoozed } from '../lib/accountPrompt';
-import { AccountPromptContext, LibraryContext, PlanningContext, SessionContext, ToastContext, useAccountPrompt, useLibrary, useSession, useToast } from './contexts';
+import { AccountPromptContext, LibraryContext, PlanningContext, SessionContext, ToastContext, useSession, useToast } from './contexts';
 import { useAuthSubmit } from './useAuthSubmit';
 
 function ToastProvider({ children }) {
@@ -305,11 +304,11 @@ function LibraryProvider({ children }) {
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }
 
+// The city the whole app is in, and Discover's search. Plans are made in the
+// chat (chat/, #103); the old form planner is gone (#118).
 function PlanningProvider({ children }) {
-  const { token, api, actorApi } = useSession();
-  const { requireAccount } = useAccountPrompt();
-  const { addTrip } = useLibrary();
-  const { notify, reportError } = useToast();
+  const { token, api } = useSession();
+  const { reportError } = useToast();
 
   // One city for the whole app. A remembered city that's no longer listed
   // (hidden, or removed) falls back to the first one, South Africa first.
@@ -320,25 +319,14 @@ function PlanningProvider({ children }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [places, setPlaces] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
-  // A failed search or Plan the user can retry: { message }, shown with a Retry button.
+  // A failed search the user can retry: { message }, shown with a Retry button.
   const [searchError, setSearchError] = useState(null);
-  const [planError, setPlanError] = useState(null);
-  // Plan form and the unsaved Plan
-  const [budget, setBudget] = useState(''); // nothing pre-picked: the user chooses
-  const [duration, setDuration] = useState(1);
-  const [preferences, setPreferences] = useState('');
-  const [previewItinerary, setPreviewItinerary] = useState(null);
-  const [generating, setGenerating] = useState(false);
-  const [savingTrip, setSavingTrip] = useState(false);
 
-  // Results and the unsaved Plan belong to the session they were made in.
+  // Results belong to the session they were found in.
   const [madeFor, setMadeFor] = useState(token);
   if (madeFor !== token) {
     setMadeFor(token);
-    if (!token) {
-      setPlaces([]);
-      setPreviewItinerary(null);
-    }
+    if (!token) setPlaces([]);
   }
 
   // Switching city clears results from the old one.
@@ -366,90 +354,10 @@ function PlanningProvider({ children }) {
     }
   }, [api, city, reportError, searchQuery]);
 
-  const generate = useCallback(async () => {
-    const attempt = async () => {
-      setGenerating(true);
-      setPreviewItinerary(null);
-      setPlanError(null);
-      window.scrollTo({ top: 0 });
-      try {
-        // Guests can plan (#125): without an account this starts a guest session.
-        /** @type {import('../lib/api').GeneratedPlan} */
-        const itinerary = await actorApi('/itineraries/generate', {
-          method: 'POST',
-          body: { city, budget, duration_days: Number(duration), preferences },
-        });
-        setPreviewItinerary(itinerary);
-      } catch (err) {
-        if (err.code === 'account_required') {
-          // A guest's 2nd Plan today: ask for an account, then plan without another tap.
-          requireAccount(attempt, 'Create a free account for more Plans today.')();
-        } else if (err.retryable) {
-          setPlanError({ message: err.message || "Couldn't plan that day. Please try again." });
-        } else {
-          reportError(err, "Couldn't plan that day. Please try again.");
-        }
-      } finally {
-        setGenerating(false);
-      }
-    };
-    await attempt();
-  }, [actorApi, budget, city, duration, preferences, reportError, requireAccount]);
-
-  // Add one of the user's Saved places to the unsaved Plan.
-  const addStop = useCallback((place, day, periodId) => {
-    const period = PERIODS.find((p) => p.id === periodId) || PERIODS[1];
-    setPreviewItinerary((prev) => prev && {
-      ...prev,
-      items: [
-        ...prev.items,
-        {
-          day,
-          time: period.time,
-          activity: 'Favorite spot',
-          location: place.name,
-          address: place.address,
-          google_place_id: place.google_place_id,
-          latitude: place.latitude,
-          longitude: place.longitude,
-          price_level: place.price_level,
-          verified: true,
-          description: place.types ? `One of your Favorites (${place.types.replace(/_/g, ' ')}).` : 'One of your Favorites.',
-        },
-      ],
-    });
-    notify(`Added ${place.name} to Day ${day}.`);
-  }, [notify]);
-
-  // Saves the unsaved Plan to Trips; resolves to the saved Trip, or null.
-  const savePlan = useCallback(async () => {
-    if (!previewItinerary || savingTrip) return null;
-    setSavingTrip(true);
-    try {
-      /** @type {import('../lib/api').SavedPlan} */
-      const saved = await api('/itineraries/', { method: 'POST', body: previewItinerary });
-      addTrip(saved);
-      setPreviewItinerary(null);
-      notify('Saved to History.');
-      return saved;
-    } catch (err) {
-      reportError(err, "Couldn't save this plan. Please try again.");
-      return null;
-    } finally {
-      setSavingTrip(false);
-    }
-  }, [addTrip, api, notify, previewItinerary, reportError, savingTrip]);
-
   const value = useMemo(() => ({
     city, changeCity,
     searchQuery, setSearchQuery, places, searchLoading, search, searchError,
-    budget, setBudget, duration, setDuration, preferences, setPreferences,
-    previewItinerary, clearPreview: () => setPreviewItinerary(null),
-    generating, generate, addStop, savingTrip, savePlan, planError,
-  }), [
-    city, changeCity, searchQuery, places, searchLoading, search, searchError, budget, duration, preferences,
-    previewItinerary, generating, generate, addStop, savingTrip, savePlan, planError,
-  ]);
+  }), [city, changeCity, searchQuery, places, searchLoading, search, searchError]);
   return <PlanningContext.Provider value={value}>{children}</PlanningContext.Provider>;
 }
 

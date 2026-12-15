@@ -77,7 +77,7 @@ afterEach(() => {
 describe('every screen has a URL', () => {
   it.each([
     ['/discover', "What's good on the block?"],
-    ['/plan', 'Plan a day out on your budget'],
+    ['/plan', 'Plan in Cape Town'],
     ['/history', 'Your plans'],
     ['/favorites', 'Your favorite places'],
     ['/trips', 'Your plans'], // old address, redirected
@@ -89,8 +89,16 @@ describe('every screen has a URL', () => {
 
   it('opens / on the planner, with no login form', async () => {
     renderAt('/', SIGNED_OUT);
-    expect(await heading('Plan a day out on your budget')).toBeTruthy();
+    expect(await heading('Plan in Cape Town')).toBeTruthy();
     expect(screen.queryByLabelText('Password')).toBeNull();
+  });
+
+  it.each([
+    ['/chat', '/plan'],
+    ['/chat/durban', '/plan/durban'],
+  ])('still opens the chat from an old %s link', async (path) => {
+    renderAt(path, SIGNED_OUT);
+    expect(await heading(path.endsWith('durban') ? 'Plan in Durban' : 'Plan in Cape Town')).toBeTruthy();
   });
 
   it('shows a clean page for an unknown address', async () => {
@@ -102,7 +110,7 @@ describe('every screen has a URL', () => {
 describe('signed-out visitors', () => {
   it.each([
     ['/discover', "What's good on the block?"],
-    ['/plan', 'Plan a day out on your budget'],
+    ['/plan', 'Plan in Cape Town'],
   ])('can open %s', async (path, title) => {
     const calls = renderAt(path, SIGNED_OUT);
     expect(await heading(title)).toBeTruthy();
@@ -211,7 +219,7 @@ describe('the browser back button', () => {
 describe('cities', () => {
   it('come from GET /cities, South Africa first', async () => {
     renderAt('/plan', SIGNED_OUT);
-    await heading('Plan a day out on your budget');
+    await heading('Plan in Cape Town');
     const box = screen.getByRole('combobox', { name: 'City' });
     await vi.waitFor(() => expect(box.value).toBe('Cape Town'));
     fireEvent.focus(box);

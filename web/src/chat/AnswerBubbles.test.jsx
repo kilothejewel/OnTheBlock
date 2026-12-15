@@ -49,7 +49,7 @@ function fakeApi(stream) {
 
 async function askAndSee(level) {
   fakeApi(sse([LEVELS[level]]));
-  render(<MemoryRouter initialEntries={['/chat/cape-town']}><App initialSession={{ token: '', username: '' }} /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/plan/cape-town']}><App initialSession={{ token: '', username: '' }} /></MemoryRouter>);
   fireEvent.change(await screen.findByLabelText('Message'), { target: { value: 'a question' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   return screen.findByText(LEVELS[level].text);

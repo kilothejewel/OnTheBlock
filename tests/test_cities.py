@@ -9,7 +9,6 @@ import yaml
 
 from app.core import cities as cities_module
 from app.core.cities import CITIES, CITIES_FILE, CityRegistryError, city_at, get_city, load_cities, visible_cities
-from app.services.demo_places import demo_slot
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SA_CITIES = ["cape-town", "johannesburg", "durban", "pretoria", "stellenbosch"]
@@ -145,7 +144,7 @@ class TestHiddenCities:
         monkeypatch.setattr(cities_module, "CITIES", changed)
 
     def test_planning_in_a_hidden_city_is_refused(self, client, auth_headers, durban_hidden):
-        resp = client.post("/api/v1/itineraries/generate", json={"city": "durban", "budget": "$", "duration_days": 1}, headers=auth_headers)
+        resp = client.post("/api/v1/chats", json={"city": "durban"}, headers=auth_headers)
         assert resp.status_code == 422
         assert "isn't open for planning yet" in resp.text
 
@@ -158,20 +157,31 @@ class TestHiddenCities:
         assert client.get(f"/api/v1/itineraries/{trip_id}", headers=auth_headers).json()["city"] == "durban"
 
     def test_an_unknown_city_is_refused(self, client, auth_headers):
-        resp = client.post("/api/v1/itineraries/generate", json={"city": "paris", "budget": "$", "duration_days": 1}, headers=auth_headers)
+        resp = client.post("/api/v1/chats", json={"city": "paris"}, headers=auth_headers)
         assert resp.status_code == 422
 
 
 @pytest.mark.parametrize("slug", list(CITIES))
-def test_every_city_has_demo_places_for_every_slot(slug):
-    city = get_city(slug)
-    for slot in ("breakfast", "activity", "nightlife"):
-        assert demo_slot(city, slot), f"{slug} has no Demo place for {slot}"
-    assert len(demo_slot(city, "lunch")) >= 2, f"{slug} needs two food places so lunch and dinner differ"
+def test_every_city_has_demo_places_for_every_kind_of_slot(slug):
+    from app.schemas.brief import Brief
+    from app.services.planner import demo_pool
+
+    pool = demo_pool(Brief.model_construct(city=slug))
+    has = lambda *interests: [p for p in pool if set(p.interests) & set(interests)]  # noqa: E731
+    for kind, interests in {"breakfast": ("coffee",), "activity": ("nature", "art"), "nightlife": ("clubbing", "bars")}.items():
+        assert has(*interests), f"{slug} has no Demo place for {kind}"
+    assert len(has("food")) >= 2, f"{slug} needs two food places so lunch and dinner differ"
 
 
 @pytest.mark.parametrize("slug", SA_CITIES)
-def test_a_demo_plan_works_in_every_south_african_city(client, auth_headers, slug):
-    resp = client.post("/api/v1/itineraries/generate", json={"city": slug, "budget": "$$", "duration_days": 1, "preferences": "nightlife"}, headers=auth_headers)
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["destination"] == get_city(slug).name
+def test_a_demo_plan_works_in_every_south_african_city(client, auth_headers, slug, monkeypatch):
+    import app.schemas.brief as brief_module
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(brief_module, "utc_now", lambda: datetime(2026, 12, 3, 8, 0, tzinfo=timezone.utc))
+    from tests.test_chats import fill_brief, new_chat
+
+    stream = fill_brief(client, auth_headers, new_chat(client, auth_headers, city=slug)["id"])
+    done = dict(stream).get("plan.done")
+    assert done, stream
+    assert done["title"].endswith(get_city(slug).name)

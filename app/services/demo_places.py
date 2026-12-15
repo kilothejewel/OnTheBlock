@@ -112,16 +112,6 @@ DEMO_PLACES: Dict[str, List[tuple]] = {
     ],
 }
 
-# Itinerary slot -> demo categories that can fill it
-SLOT_CATEGORIES = {
-    "breakfast": ["cafe"],
-    "lunch": ["food"],
-    "dinner": ["food"],
-    "activity": ["art", "outdoor"],
-    "nightlife": ["nightlife"],
-}
-
-
 def demo_places(city: City) -> List[Dict[str, Any]]:
     """The city's demo places, shaped like Places API results."""
     places = []
@@ -152,9 +142,3 @@ def demo_search(city: City, query: str) -> List[Dict[str, Any]]:
         return sum(1 for w in words if w.rstrip("s") in hay)
 
     return sorted(demo_places(city), key=score, reverse=True)
-
-
-def demo_slot(city: City, slot: str) -> List[Dict[str, Any]]:
-    """Demo places that fit an itinerary slot such as 'breakfast' or 'nightlife'."""
-    categories = SLOT_CATEGORIES.get(slot, ["food"])
-    return [p for p in demo_places(city) if p["category"] in categories]

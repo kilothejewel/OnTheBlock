@@ -56,19 +56,4 @@ describe('a first visit', () => {
     expect(screen.getByRole('searchbox').value).toBe('Coffee');
     expect(urls.some((u) => u.includes('/hotspots/recommend?query=Coffee&city=cape-town'))).toBe(true);
   });
-
-  it('starts the Plan form with no budget, no interests and the button off until a budget is picked', async () => {
-    api(BASE);
-    renderAt('/plan');
-
-    const button = await screen.findByRole('button', { name: /plan my day/i });
-    expect(button.disabled).toBe(true);
-    expect(screen.getByText('Pick a budget to plan your day.')).toBeTruthy();
-    expect(screen.getByLabelText('What are you into?').value).toBe('');
-    expect(screen.getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true')
-      .map((r) => r.getAttribute('aria-label') || r.textContent)).toEqual(['1 day']);
-
-    fireEvent.click(screen.getByRole('radio', { name: /moderate/i }));
-    expect(button.disabled).toBe(false);
-  });
 });

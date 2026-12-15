@@ -254,11 +254,20 @@ export default function ChatPage() {
   useEffect(() => {
     if (chat.plan && !chat.plan.restored) setSheetOpen(true);
   }, [chat.plan]);
+  // A guest's Plans for today are used up: offer an account, then ask again
+  // without another tap (#126). Each refusal opens the sheet once.
+  const askedFor = useRef<unknown>(null);
+  const { error: chatError, retry } = chat;
+  useEffect(() => {
+    if (chatError?.code !== 'account_required' || askedFor.current === chatError) return;
+    askedFor.current = chatError;
+    requireAccount(retry, 'Create a free account for more Plans today.')();
+  }, [chatError, retry, requireAccount]);
   useEffect(() => {
     bottom.current?.scrollIntoView?.({ block: 'end' });
   }, [chat.lines, chat.status]);
 
-  if (cityParam && cities.length > 0 && !city) return <Navigate to="/chat" replace />;
+  if (cityParam && cities.length > 0 && !city) return <Navigate to="/plan" replace />;
 
   const sendText = (e?: FormEvent) => {
     e?.preventDefault();
