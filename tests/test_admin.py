@@ -157,3 +157,44 @@ def test_deleting_an_admin_keeps_their_audit_rows(client, db_session):
     db_session.expire_all()
     (row,) = db_session.query(AuditLog).all()
     assert row.actor_id is None
+
+
+# --- the dashboard (#177) ----------------------------------------------------
+
+def test_the_dashboard_counts_match_the_database(client, db_session):
+    from datetime import datetime, timedelta
+
+    from app.models.chat import PlanTrace
+    from app.services.admin_stats import stats
+
+    now = datetime(2026, 12, 15, 12, 0)
+    def trace(n, kind="plan", outcome="ok", days_ago=0, fallbacks=()):
+        db_session.add(PlanTrace(
+            id=f"t{n}", city="cape-town", kind=kind, outcome=outcome, total_ms=5,
+            data={"llm": {"compose": {"provider": "groq", "fallbacks": list(fallbacks)}}},
+            created_at=now - timedelta(days=days_ago),
+        ))
+    trace(1)
+    trace(2, fallbacks=["gemini:timeout"])
+    trace(3, days_ago=3)  # this month, not today
+    trace(4, days_ago=20)  # last month
+    trace(5, outcome="error")
+    trace(6, kind="change")
+    account(client, "newbie")
+    client.post(f"{API}/auth/guest")
+    db_session.query(User).update({User.created_at: now - timedelta(hours=1), User.last_seen_at: now})
+    db_session.commit()
+
+    body = stats(db_session, now=now)
+
+    assert body["plans"]["today"] == 2 and body["plans"]["month"] == 3
+    assert body["errors"] == {"today": 1, "week": 1}
+    assert body["llm"]["runs"] == 5 and body["llm"]["fell_back"] == 1 and body["llm"]["fallback_rate"] == 0.2
+    assert body["users"] == {"accounts": 1, "new_today": 1, "new_week": 1, "guests_active_today": 1, "guests_new_today": 1}
+
+
+def test_moderators_see_the_dashboard(client, db_session):
+    mod = account(client, "mod")
+    set_role(db_session, "mod", "moderator")
+    body = client.get(f"{API}/admin/stats", headers=mod).json()
+    assert {"plans", "errors", "llm", "users", "quota"} <= set(body)

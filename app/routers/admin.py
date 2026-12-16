@@ -18,7 +18,7 @@ from app.core.security import effective_role, require_admin, require_moderator
 from app.models.city_request import CityRequest
 from app.models.user import User
 from app.schemas.admin import AdminUser, AuditEntry, CityDemand, RoleChange
-from app.services import audit, breaker
+from app.services import admin_stats, audit, breaker
 from app.services.capacity import plans_today
 from app.services.quota import quota
 
@@ -37,6 +37,13 @@ def _admin_user(user: User) -> AdminUser:
 def admin_status(request: Request, response: Response, actor: User = Depends(require_moderator)) -> Dict[str, Any]:
     """Today's Plans against the cap, quota used per resource, and the circuit breakers. No user data."""
     return {"plans": plans_today(), "quota": quota.report(), "breakers": breaker.report()}
+
+
+@router.get("/stats")
+@limiter.limit(READ_LIMIT)
+def dashboard_stats(request: Request, response: Response, db: Session = Depends(get_db), actor: User = Depends(require_moderator)) -> Dict[str, Any]:
+    """The dashboard (#177): Plans today and this month, errors, LLM fallback rate, new users and guests, quota use."""
+    return admin_stats.stats(db)
 
 
 @router.get("/city-requests", response_model=List[CityDemand])
