@@ -114,12 +114,12 @@ def test_unanswered_questions_are_logged_without_personal_info(client, auth_head
     chat = new_chat(client, auth_headers)
     fill_brief(client, auth_headers, chat["id"])
     stream = send(client, auth_headers, chat["id"],
-                  content="Does Kirstenbosch have vegan food? Email me at thandi@example.com or call 082 555 0199")
+                  content="Does stop 2 have vegan food? Email me at thandi@example.com or call 082 555 0199")
     assert dict(stream)["fallback"]["level"] == 3
 
     db_session.expire_all()
     [logged] = db_session.query(UnansweredQuestion).filter_by(chat_id=chat["id"]).all()
-    assert logged.level == 3 and logged.place_name.startswith("Kirstenbosch")
+    assert logged.level == 3 and logged.place_name  # the Plan's second Stop, whichever Demo place that is
     assert "thandi@example.com" not in logged.question and "082 555 0199" not in logged.question
     assert "vegan" in logged.question
     stored = db_session.query(ChatMessage).filter_by(chat_id=chat["id"], kind="fallback").one()

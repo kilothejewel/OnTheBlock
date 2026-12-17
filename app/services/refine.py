@@ -260,6 +260,13 @@ async def refine(db: Session, chat_id: str, brief: Brief, version: PlanVersion, 
         raise CantChange("This is already about the cheapest I can find for this day. Want me to drop a stop instead?")
 
     summary = summary_of(old_names, after_names, patch, lambda a: f"{'R' if city.currency == 'ZAR' else ''}{a:,}")
+    first_before = old[0].start_time if old else None
+    first_after = validated.plan.stops[0].slot.start if validated.plan.stops else None
+    if summary.startswith("Nothing needed") and first_before is not None and first_after is not None:
+        moved = first_after.strftime("%H:%M")
+        if moved != str(first_before)[:5]:
+            # A Brief change made earlier in the turn (a typed "start around 10am") moved the day, not the places.
+            summary = f"Starting at {moved} now. Same places."
     new_version = PlanVersion(chat_id=chat_id, brief_version=brief_version, trace_id=trace.id,
                               data=stored(validated.plan, validated.notes).model_dump(mode="json"))
     db.add(new_version)

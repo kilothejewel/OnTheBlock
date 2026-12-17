@@ -3,6 +3,20 @@ import { API_BASE, ApiError, apiFetch } from '../lib/api';
 import { readEvents } from './sse';
 import type { ChatDetail, ChatEvent, MessageIn } from './types';
 
+/**
+ * Wake the API (#27): the free host sleeps when idle and takes ~30-60 s to start.
+ * Called when the chat page opens, so it's warming up while the user types.
+ * Fire and forget: a failure here changes nothing, the real request reports its own errors.
+ */
+export function wakeApi(): void {
+  try {
+    const health = new URL('/health', API_BASE).toString();
+    void fetch(health, { method: 'GET', mode: 'no-cors', cache: 'no-store' }).catch(() => undefined);
+  } catch {
+    // A relative or odd API_BASE: skip the warm-up.
+  }
+}
+
 export function createChat(token: string, city: string): Promise<ChatDetail> {
   return apiFetch('/chats', { token, method: 'POST', body: { city } });
 }

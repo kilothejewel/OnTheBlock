@@ -42,7 +42,8 @@ DEMO_PLACES: Dict[str, List[tuple]] = {
         ("Jason Bakery", "Bree Street", "cafe", 1, "bakery, cafe"),
         ("Mzoli's Place", "Gugulethu", "food", 1, "barbecue_restaurant, restaurant"),
         ("Kloof Street House", "Gardens", "food", 2, "restaurant"),
-        ("La Colombe", "Constantia", "food", 4, "fine_dining_restaurant, restaurant"),
+        # Mid-range, so a R1,000 day doesn't land on a fine-dining tasting menu.
+        ("Jonkershuis at Groot Constantia", "Constantia", "food", 2, "restaurant, winery"),
         ("Zeitz MOCAA", "V&A Waterfront", "art", None, "art_museum, museum"),
         ("Kirstenbosch National Botanical Garden", "Kirstenbosch", "outdoor", None, "botanical_garden, park"),
         ("Bo-Kaap", "Bo-Kaap", "art", None, "neighbourhood, tourist_attraction"),
@@ -57,6 +58,12 @@ DEMO_PLACES: Dict[str, List[tuple]] = {
         ("Camps Bay Beach", "Camps Bay", "outdoor", None, "beach"),
         ("Sea Point Promenade", "Sea Point", "outdoor", None, "park"),
         ("Iziko South African Museum", "City Bowl", "art", None, "museum"),
+        # Night out in Areas marked night_safe (app/data/areas/cape-town.yaml), so
+        # "nature by day, clubbing at night" keeps its club; dinner near them.
+        ("Shimmy Beach Club", "V&A Waterfront", "nightlife", 3, "night_club, bar"),
+        ("Café Caprice", "Camps Bay", "nightlife", 2, "bar, night_club"),
+        ("Grand Africa Café & Beach", "V&A Waterfront", "food", 3, "restaurant, bar"),
+        ("The Hussar Grill Camps Bay", "Camps Bay", "food", 2, "steak_house, restaurant"),
     ],
     "durban": [
         ("Vida e Caffè", "Umhlanga", "cafe", 1, "cafe, coffee_shop"),
