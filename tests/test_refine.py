@@ -17,7 +17,7 @@ CHATS = "/api/v1/chats"
 PRICES = {
     "Kirstenbosch National Botanical Garden": (0, 0), "Bo-Kaap": (0, 0), "Zeitz MOCAA": (200, 250),
     "Truth Coffee Roasting": (60, 90), "Jason Bakery": (50, 80),
-    "Mzoli's Place": (100, 150), "Kloof Street House": (250, 350), "La Colombe": (900, 1200),
+    "Mzoli's Place": (100, 150), "Kloof Street House": (250, 350), "Jonkershuis at Groot Constantia": (900, 1200),
 }
 
 
