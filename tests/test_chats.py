@@ -117,7 +117,7 @@ def test_typed_text_goes_through_understanding(client, auth_headers):
 def test_a_question_we_cant_answer_gets_an_honest_fallback(client, auth_headers):
     chat = new_chat(client, auth_headers)
     fill_brief(client, auth_headers, chat["id"])
-    stream = send(client, auth_headers, chat["id"], content="Is Kirstenbosch good for kids?")
+    stream = send(client, auth_headers, chat["id"], content="Is stop 2 good for kids?")  # by number: the Demo plan's places can change
     fallback = dict(stream)["fallback"]
     assert fallback["level"] == 3 and "won't guess" in fallback["text"]
 
