@@ -1,7 +1,7 @@
 // The chat page's state (#103): one chat per city, kept across refreshes.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
-import { createChat, getChat, revertPlan, sendMessage } from './chatApi';
+import { createChat, getChat, revertPlan, sendMessage, wakeApi } from './chatApi';
 import type { ChatDetail, ChatEvent, Chip, MessageIn, PlanDoneEvent, Stop, StoredPlan } from './types';
 
 export interface Source {
@@ -26,6 +26,10 @@ export interface Line {
   actions?: Action[];
   level?: number;
 }
+
+/** Shown when nothing has come back for a few seconds: on the free host that's almost always a cold start. */
+export const WAKING = 'Waking up the server. The first plan after a quiet spell can take up to a minute…';
+const WAKING_AFTER_MS = 4000;
 
 const clock = () => new Date().toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -162,7 +166,14 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
     };
   }, [city, getToken, load]);
 
+  useEffect(() => {
+    wakeApi();
+  }, []);
+
+  const heard = useRef(false);
+
   const onEvent = useCallback((event: ChatEvent) => {
+    heard.current = true;
     setDemo(Boolean(event.demo));
     switch (event.type) {
       case 'status':
@@ -231,6 +242,10 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
     setChange(null);
     freshPlan.current = true;
     setLines((ls) => [...ls, { id: nextId(), role: 'user', text: shown }]);
+    heard.current = false;
+    const waking = setTimeout(() => {
+      if (!heard.current) setStatus(WAKING);
+    }, WAKING_AFTER_MS);
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
@@ -268,6 +283,7 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
         if (id) getChat(await getToken(), id).then(load).catch(() => undefined);
       }
     } finally {
+      clearTimeout(waking);
       if (abort.current === controller) abort.current = null;
       setStatus(null);
       setBusy(false);
