@@ -115,7 +115,9 @@ describe('signed-out visitors', () => {
     const calls = renderAt(path, SIGNED_OUT);
     expect(await heading(title)).toBeTruthy();
     expect(screen.getByRole('button', { name: /sign in/i })).toBeTruthy();
-    expect(calls).toEqual(['GET /cities']); // nothing of an account's to load, no guest until needed
+    // Nothing of an account's to load, no guest until needed. The chat's wake-up ping
+    // (GET /health, #222) carries no account data, so it doesn't count here.
+    expect(calls.filter((c) => c !== 'GET /health')).toEqual(['GET /cities']);
   });
 
   it('see an empty History that points to the planner when they have no chats yet', async () => {
