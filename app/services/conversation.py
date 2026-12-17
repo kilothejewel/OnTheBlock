@@ -23,7 +23,7 @@ already catch "yes", "looks good" and short change requests without a model.
 """
 
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from typing import Any, Dict, List, Literal, Optional, Sequence, Union
 
 from app.core.cities import CITIES
@@ -172,7 +172,8 @@ def merge(brief: Dict[str, Any], patch: Optional[BriefPatch]) -> Dict[str, Any]:
                 have[item.interest] = item.model_dump()
             out["interests"] = [i if isinstance(i, dict) else i.model_dump() for i in have.values()]
         elif value is not None:
-            out[name] = value.isoformat() if isinstance(value, date) else value
+            # Dates and times as ISO strings: the draft is stored as JSON (a time used to crash the turn).
+            out[name] = value.isoformat(timespec="minutes") if isinstance(value, time) else value.isoformat() if isinstance(value, date) else value
     return out
 
 

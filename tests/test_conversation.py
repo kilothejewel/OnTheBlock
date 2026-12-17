@@ -170,3 +170,15 @@ class TestAnyState:
     async def test_an_unknown_state_is_a_programming_error(self):
         with pytest.raises(ValueError):
             await step("lost", CITY, Typed("hi"))
+
+
+def test_a_start_time_change_stays_json_safe():
+    # Regression: merge kept a datetime.time, so saving the Brief draft crashed the turn.
+    import json
+    from datetime import time
+
+    from app.schemas.brief import BriefPatch
+
+    merged = merge({"city": "cape-town"}, BriefPatch(start_time=time(10, 0)))
+    assert merged["start_time"] == "10:00"
+    json.dumps(merged)
