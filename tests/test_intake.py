@@ -8,7 +8,7 @@ import app.schemas.brief as brief_module
 from app.schemas.brief import Brief, apply_patch
 from app.schemas.llm import ChangeRequest, IntakePatch, IntakeResult, LLMMeta, PlaceRef, Turn
 from app.services.intake import to_brief_patch, understand
-from app.services.intake_rules import parse_budget, parse_date
+from app.services.intake_rules import parse_budget, parse_date, parse_start, rules_understand
 from app.services.llm import FakeLLMClient, LLMChain, RulesLLMClient
 
 TODAY = date(2026, 12, 3)  # a Thursday
@@ -180,3 +180,30 @@ class TestRules:
         # Regression: the field named `date` used to hide the type, so every date was refused.
         patch = to_brief_patch(IntakePatch(date="2026-12-05"))
         assert patch.date == date(2026, 12, 5)
+
+
+class TestFreeTextAfterAPlan:
+    """With no LLM key the rules are the whole chat, so common follow-ups must land (#102)."""
+
+    @pytest.mark.parametrize("text, expected", [
+        ("start around 10am", "10:00"), ("can we begin at 9:30", "09:30"), ("start at 2", "14:00"),
+        ("let's kick off from 11", "11:00"), ("a 10am start", "10:00"), ("start at 1pm", "13:00"),
+        ("start later", None), ("R1000 for 2", None),
+    ])
+    def test_start_times(self, text, expected):
+        assert parse_start(text) == expected
+
+    def test_a_start_time_after_a_plan_re_plans_from_then(self):
+        result, sure = rules_understand("Just me, start around 10am", has_plan=True, today=TODAY)
+        assert result.intent == "brief_info" and result.patch.start_time == "10:00" and sure
+
+    @pytest.mark.parametrize("text", ["yes make the plan", "ok thanks", "Looks great, thank you so much"])
+    def test_a_yes_with_more_words_confirms(self, text):
+        assert rules_understand(text, has_plan=True, today=TODAY)[0].intent == "confirm"
+
+    def test_a_yes_with_a_change_is_a_change(self):
+        assert rules_understand("yes but make it cheaper", has_plan=True, today=TODAY)[0].intent == "change_plan"
+
+    @pytest.mark.parametrize("text", ["just me", "going solo, R800 and nature", "by myself"])
+    def test_a_party_of_one(self, text):
+        assert rules_understand(text, has_plan=False, today=TODAY)[0].patch.party_size == 1
