@@ -2,6 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -59,11 +60,13 @@ def register(payload: UserCreate, db: Session = Depends(get_db), actor: Optional
     """
     existing = (
         db.query(User)
-        .filter((User.email == payload.email) | (User.username == payload.username))
+        # Emails compare without case: OTB_ADMIN_EMAILS matches without case, so
+        # "You@example.com" must not become a second account beside "you@example.com".
+        .filter((func.lower(User.email) == payload.email.lower()) | (User.username == payload.username))
         .first()
     )
     if existing is not None:
-        conflict = "email" if existing.email == payload.email else "username"
+        conflict = "email" if (existing.email or "").lower() == payload.email.lower() else "username"
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"A user with this {conflict} already exists",

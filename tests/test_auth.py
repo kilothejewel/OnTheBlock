@@ -23,6 +23,10 @@ def test_duplicate_registration_fails(client):
     assert same_email.status_code == 409
     assert "email" in same_email.json()["detail"]
 
+    # Not a second account by changing letter case: admin emails match without case (#176).
+    shouted = _register(client, username="alice3", email="Alice@Example.com")
+    assert shouted.status_code == 409 and "email" in shouted.json()["detail"]
+
     same_username = _register(client, email="other@example.com")
     assert same_username.status_code == 409
     assert "username" in same_username.json()["detail"]
