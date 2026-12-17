@@ -106,8 +106,7 @@ def test_it_needs_a_signed_in_user(client):
 
 
 def test_photos_take_from_the_photo_quota_and_stop_when_refused(client, auth_headers, google, monkeypatch):
-    monkeypatch.setattr(places_service, "_photo_refs", {"ChIJphoto00001": {"name": "places/ChIJphoto00001/photos/P1"}})
     monkeypatch.setattr(places_service, "_photo_urls", {})
-    monkeypatch.setattr(quota, "take", lambda resource, n=1, pool="users": resource != "google.photos")
+    monkeypatch.setattr(quota, "take", lambda resource, n=1, pool="users": resource != "google.details_pro")
     assert client.get("/api/v1/places/ChIJphoto00001/photo", headers=auth_headers).status_code == 404
     assert google.requests == []

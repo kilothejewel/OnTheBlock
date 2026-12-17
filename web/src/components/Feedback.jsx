@@ -2,13 +2,20 @@ import { CircleCheck, TriangleAlert, CircleX, Info, LoaderCircle, RefreshCw } fr
 
 const TOAST_ICONS = { success: CircleCheck, warning: TriangleAlert, error: CircleX, info: Info };
 
-export function Toast({ notification }) {
+// action: an optional { label, onClick }, e.g. Undo after removing a Favorite.
+export function Toast({ notification, onDismiss }) {
   if (!notification) return null;
   const Icon = TOAST_ICONS[notification.type] || Info;
+  const { action } = notification;
   return (
     <div className={`toast toast--${notification.type}`} role="status" aria-live="polite">
       <Icon className="toast__icon" size={20} aria-hidden="true" />
       {notification.message}
+      {action && (
+        <button type="button" className="toast__action" onClick={() => { onDismiss?.(); action.onClick(); }}>
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }

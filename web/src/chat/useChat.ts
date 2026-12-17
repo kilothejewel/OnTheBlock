@@ -73,6 +73,11 @@ function remember(city: string, id: string) {
   }
 }
 
+/** Make this the chat the Plan tab opens for its city: "Continue this chat" from History (#174). */
+export function continueChat(city: string, id: string) {
+  remember(city, id);
+}
+
 let lineCounter = 0;
 const nextId = () => `l${(lineCounter += 1)}`;
 

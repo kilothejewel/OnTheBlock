@@ -37,8 +37,6 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: Optional[str] = None
     POSTGRES_DB: Optional[str] = None
 
-    #OpenAI Settings (optional: without a key, itineraries use demo data)
-
     #Google Places Settings (optional: without a key, places use demo data)
     GOOGLE_PLACES_API_KEY: Optional[str] = None
     # One key per Google Cloud project (#44), so each project's console quota
@@ -75,7 +73,6 @@ class Settings(BaseSettings):
         "google.details_enterprise": {"day": 30, "month": 950},  # free cap 1,000 a month
         "google.details_pro": {"day": 160, "month": 4750},  # free cap 5,000 a month
         "google.photos": {"day": 30, "month": 950},  # Place Details Photos; free cap 1,000
-        "google.text_search_enterprise": {"day": 30, "month": 900},  # Discover search (#127, #128)
         "google.text_ids": {"day": 1000},  # free and uncapped; stops runaway loops
         "llm.gemini.*": {"day": 200},  # requests a day per model
         "llm.groq.*": {"day": 500},  # requests a day per model
@@ -125,6 +122,17 @@ class Settings(BaseSettings):
     ANSWER_LIVE_CHECKS_PER_CHAT_GUEST: int = 3
     ANSWER_LIVE_CHECKS_PER_CHAT_USER: int = 10
     CHANGES_PER_CHAT: int = 10  # Plan changes in one chat (#168, #116)
+    # Capacity (#115): new Plans a UTC day for everyone together, below the LLM free daily limits
+    DAILY_PLAN_CAP: int = 200
+    # Circuit breakers (#115): this many failures within the window open a provider's breaker for the cooldown
+    BREAKER_FAILURES: int = 5
+    BREAKER_WINDOW_SECONDS: float = 60
+    BREAKER_COOLDOWN_SECONDS: float = 60
+    ADMIN_EMAILS: List[str] = []  # accounts that may read /admin/status (#115)
+    # Chat abuse limits (#116), per user (a guest counts as one)
+    MESSAGES_PER_CHAT: int = 30
+    MESSAGES_PER_USER_PER_DAY: int = 40  # over all of a user's chats, per UTC day
+    OFF_TOPIC_STRIKES: int = 2  # off-topic messages in a row before the rules alone read the next ones
     GUEST_PLANS_PER_DAY: int = 1  # new Plans per guest per UTC day
     GUEST_PLANS_PER_IP_DAY: int = 3  # guest Plans per IP per day
     GUEST_PLANS_DAY_CAP: int = 30  # guest Plans per day for all guests together
@@ -141,7 +149,9 @@ class Settings(BaseSettings):
     #Auth / JWT Settings
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15  # an account's access token; refresh tokens keep the session (#50)
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30  # sliding: each rotation starts a fresh 30 days
+    REFRESH_REUSE_GRACE_SECONDS: int = 30  # a just-rotated token still works this long (lost responses, two tabs)
 
     #CORS Settings
     # Comma-separated list of origins allowed to call the API from a browser,

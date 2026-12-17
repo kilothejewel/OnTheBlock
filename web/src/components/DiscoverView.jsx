@@ -3,6 +3,7 @@ import PlaceCard from './PlaceCard';
 import { EmptyState, RetryPanel } from './Feedback';
 import { cityBySlug, useCities } from '../lib/cities';
 import { isDemoPlaceId } from '../lib/places';
+import { isSameFavourite } from '../state/favourites';
 
 function SkeletonCard() {
   return (
@@ -22,9 +23,8 @@ function SkeletonCard() {
 const DISCOVER_CATEGORIES = ['Food', 'Coffee', 'Nightlife', 'Nature', 'Beaches'];
 
 export default function DiscoverView({ city, searchQuery, setSearchQuery, onSearch, onPickCategory, searchLoading, searchError, onRetry, places, savedHotspots, onToggleSave }) {
-  const savedIds = new Set(savedHotspots.map((h) => h.google_place_id));
   const cityName = cityBySlug(useCities(), city)?.name;
-  const isDemo = places.length > 0 && places.every((p) => isDemoPlaceId(p.google_place_id));
+  const isDemo = places.length > 0 && places.every((p) => p.demo || isDemoPlaceId(p.google_place_id));
 
   return (
     <>
@@ -92,9 +92,10 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
           <div className="grid">
             {places.map((place) => (
               <PlaceCard
-                key={place.google_place_id}
+                key={place.place_id ?? place.google_place_id}
                 place={place}
-                isSaved={savedIds.has(place.google_place_id)}
+                loadPhoto={false}
+                isSaved={savedHotspots.some((h) => isSameFavourite(h, place))}
                 onToggleSave={onToggleSave}
               />
             ))}

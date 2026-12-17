@@ -13,7 +13,8 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-MAX_MESSAGE_CHARS = 2000
+MAX_MESSAGE_CHARS = 2000  # stored messages, ours included
+MAX_TYPED_CHARS = 500  # what a user may type in one message (#116)
 
 
 class TravelLeg(BaseModel):
@@ -89,3 +90,38 @@ class ChatOut(BaseModel):
     updated_at: datetime
     messages: List[ChatMessageOut] = []
     plan_versions: List[PlanVersionOut] = []
+
+
+class PlanSummary(BaseModel):
+    """The latest Plan of a chat, for a History card (#173)."""
+
+    id: str
+    date: Optional[str] = None  # YYYY-MM-DD, from the Brief the Plan was made for
+    mode: Optional[str] = None
+    party_size: Optional[int] = None
+    budget_amount: Optional[int] = None
+    budget_basis: Optional[str] = None
+    interests: List[str] = []
+    stops: int
+    cover_place_id: Optional[str] = None  # the first Stop's Google place ID, for a photo (none in Demo mode)
+    cover_kind: Optional[str] = None  # the first Stop's Slot kind, for a category picture without a photo
+    stop_titles: List[str] = []  # the first three Stops, our own copy
+    total_min: Optional[int] = None
+    total_max: Optional[int] = None
+    created_at: datetime
+
+
+class ChatSummary(BaseModel):
+    id: str
+    city: str
+    state: str
+    title: str  # the first thing the person typed, shortened; empty when they only tapped chips
+    created_at: datetime
+    updated_at: datetime
+    plan: Optional[PlanSummary] = None
+
+
+class ChatList(BaseModel):
+    items: List[ChatSummary]
+    next_cursor: Optional[str] = None  # pass back as ?cursor= for the next page
+    expires_at: Optional[datetime] = None  # guests only: when their history goes if they stay away

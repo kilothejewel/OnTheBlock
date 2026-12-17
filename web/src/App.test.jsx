@@ -47,7 +47,7 @@ const CITIES = [
 
 const LIBRARY = {
   'GET /cities': [200, CITIES],
-  'GET /hotspots/': [200, []],
+  'GET /me/favourites': [200, []],
   'GET /itineraries/': [200, [TRIP]],
 };
 
@@ -77,7 +77,7 @@ afterEach(() => {
 describe('every screen has a URL', () => {
   it.each([
     ['/discover', "What's good on the block?"],
-    ['/plan', 'Plan a day out on your budget'],
+    ['/plan', 'Plan in Cape Town'],
     ['/history', 'Your plans'],
     ['/favorites', 'Your favorite places'],
     ['/trips', 'Your plans'], // old address, redirected
@@ -89,8 +89,16 @@ describe('every screen has a URL', () => {
 
   it('opens / on the planner, with no login form', async () => {
     renderAt('/', SIGNED_OUT);
-    expect(await heading('Plan a day out on your budget')).toBeTruthy();
+    expect(await heading('Plan in Cape Town')).toBeTruthy();
     expect(screen.queryByLabelText('Password')).toBeNull();
+  });
+
+  it.each([
+    ['/chat', '/plan'],
+    ['/chat/durban', '/plan/durban'],
+  ])('still opens the chat from an old %s link', async (path) => {
+    renderAt(path, SIGNED_OUT);
+    expect(await heading(path.endsWith('durban') ? 'Plan in Durban' : 'Plan in Cape Town')).toBeTruthy();
   });
 
   it('shows a clean page for an unknown address', async () => {
@@ -102,16 +110,24 @@ describe('every screen has a URL', () => {
 describe('signed-out visitors', () => {
   it.each([
     ['/discover', "What's good on the block?"],
-    ['/plan', 'Plan a day out on your budget'],
+    ['/plan', 'Plan in Cape Town'],
   ])('can open %s', async (path, title) => {
     const calls = renderAt(path, SIGNED_OUT);
     expect(await heading(title)).toBeTruthy();
     expect(screen.getByRole('button', { name: /sign in/i })).toBeTruthy();
-    expect(calls).toEqual(['GET /cities']); // nothing of an account's to load, no guest until needed
+    // Nothing of an account's to load, no guest until needed. The chat's wake-up ping
+    // (GET /health, #222) carries no account data, so it doesn't count here.
+    expect(calls.filter((c) => c !== 'GET /health')).toEqual(['GET /cities']);
+  });
+
+  it('see an empty History that points to the planner when they have no chats yet', async () => {
+    const calls = renderAt('/history', SIGNED_OUT);
+    expect(await screen.findByRole('heading', { name: 'No plans yet' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /plan a day/i })).toBeTruthy();
+    expect(calls).not.toContain('POST /auth/guest'); // no guest made just to look
   });
 
   it.each([
-    ['/history', 'Your plans live here'],
     ['/history/7', 'Your plans live here'],
     ['/favorites', 'Keep the places you love'],
     ['/trips/7', 'Your plans live here'],
@@ -140,16 +156,26 @@ describe('signed-out visitors', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('get the sign-up sheet, not another page, when they search from Discover', async () => {
-    renderAt('/discover', SIGNED_OUT);
+  it('can search Discover as a guest, and get the sign-up sheet when they save a place', async () => {
+    const calls = renderAt('/discover', SIGNED_OUT, {
+      ...LIBRARY,
+      'POST /auth/guest': [200, { access_token: 'guest.jwt.token' }],
+      'GET /discover': [200, [{ place_id: 1, google_place_id: 'ChIJtruth0001', name: 'Truth Coffee', address: 'City Bowl, Cape Town', types: 'cafe', maps_url: 'https://www.google.com/maps/search/?api=1&query=Truth' }]],
+    });
     await heading("What's good on the block?");
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'cafes' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'coffee' } });
 
     fireEvent.submit(screen.getByRole('search'));
 
+    expect(await screen.findByRole('heading', { name: 'Truth Coffee' })).toBeTruthy();
+    expect(calls).toContain('POST /auth/guest');
+    expect(calls).toContain('GET /discover');
+    expect(calls.some((c) => c.includes('/places/') && c.endsWith('/photo'))).toBe(false); // no Google photo per card
+    expect(screen.getByRole('link', { name: /directions/i }).getAttribute('href')).toContain('query=Truth');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Truth Coffee to Favorites' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Create a free account to search places.')).toBeTruthy();
-    expect(await heading("What's good on the block?")).toBeTruthy(); // still on Discover underneath
+    expect(within(dialog).getByText('Create a free account to keep places in Favorites.')).toBeTruthy();
   });
 });
 
@@ -211,7 +237,7 @@ describe('the browser back button', () => {
 describe('cities', () => {
   it('come from GET /cities, South Africa first', async () => {
     renderAt('/plan', SIGNED_OUT);
-    await heading('Plan a day out on your budget');
+    await heading('Plan in Cape Town');
     const box = screen.getByRole('combobox', { name: 'City' });
     await vi.waitFor(() => expect(box.value).toBe('Cape Town'));
     fireEvent.focus(box);

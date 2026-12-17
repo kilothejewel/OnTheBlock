@@ -37,9 +37,9 @@ The app becomes four tabs, **Discover · Plan · History · Favorites**, with an
 
 Later: multi-day Plans (one Plan per day with a shared budget).
 
-## Being retired
+## Retired
 
-Once the chat planner and save-by-draft-id ship (#100, #101, #103), the v1 form planner goes (#118):
+The chat planner and save-by-draft-id shipped (#100, #101, #103), so the v1 form planner is gone (#118):
 
 - `POST /itineraries/generate`, `app/services/itinerary.py` and its "[Unverified]" Stops, replaced by the pipeline in [ADR 0006](adr/0006-planner-pipeline.md)
 - multi-day generation, and the Budget tier as an input (kept on old Plans)

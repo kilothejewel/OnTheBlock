@@ -206,38 +206,3 @@ class TestInvalidFiles:
 def test_no_amounts_live_in_the_code():
     source = (REPO_ROOT / "app" / "services" / "costs.py").read_text(encoding="utf-8")
     assert "COSTS_DIR" in source and not any(word in source for word in ("475", "R120", "usd_rate *"))
-
-
-PLAN = {"city": "cape-town", "budget": "$$", "duration_days": 1}
-
-
-def test_demo_plans_keep_their_own_table(client, auth_headers):
-    resp = client.post("/api/v1/itineraries/generate", json=PLAN, headers=auth_headers)
-    assert resp.status_code == 200 and resp.json()["demo"] is True
-    assert all(item.get("cost_basis") is None and item["estimated_cost"] > 0 for item in resp.json()["items"])
-
-
-def test_live_plans_use_the_cost_model(client, auth_headers, monkeypatch, costs):
-    from app.services import itinerary as itinerary_module
-
-    monkeypatch.setattr(costs_module, "COSTS", costs)
-    monkeypatch.setattr(itinerary_module.places_service, "api_key", "test-key")
-    found = {
-        "breakfast": {"google_place_id": "ChIJbreakfast001", "name": "Early Bird", "price_level": None},
-        "lunch": {"google_place_id": "ChIJlunch0000001", "name": "Bistro", "price_level": 2},
-        "dinner": {"google_place_id": "ChIJdinner000001", "name": "Grill", "price_level": 2},
-    }
-
-    async def fake_search(city, category, budget, max_results=5):
-        return [found[category]]
-
-    monkeypatch.setattr(itinerary_module.places_service, "search_places_for_slot", fake_search)
-    resp = client.post("/api/v1/itineraries/generate", json=PLAN, headers=auth_headers)
-
-    assert resp.status_code == 200, resp.text
-    by_place = {i["location"]: i for i in resp.json()["items"]}
-    assert (by_place["Bistro"]["cost_min"], by_place["Bistro"]["cost_max"], by_place["Bistro"]["cost_basis"]) == (120, 220, "google_price_level")
-    assert by_place["Bistro"]["estimated_cost"] == 220
-    assert by_place["Grill"]["cost_basis"] == "beta_estimate"
-    early = by_place["Early Bird"]
-    assert (early["cost_min"], early["cost_max"], early["cost_basis"], early["estimated_cost"]) == (None, None, "unknown", 0)

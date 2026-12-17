@@ -14,11 +14,13 @@ from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.schemas.chat import MAX_MESSAGE_CHARS
+from app.core.cities import PlannableCity
+
+from app.schemas.chat import MAX_TYPED_CHARS
 
 
 class ChatCreate(BaseModel):
-    city: str = Field(max_length=40)
+    city: PlannableCity = Field(description="A live or beta city's slug; a hidden or unknown city gets a 422")
 
 
 class ChipIn(BaseModel):
@@ -27,14 +29,14 @@ class ChipIn(BaseModel):
 
 
 class ActionIn(BaseModel):
-    action: Literal["looks_good", "cheaper", "start_later", "swap_stop", "something_else"]
+    action: Literal["looks_good", "cheaper", "change_budget", "start_later", "swap_stop", "something_else"]
     stop: Optional[int] = Field(None, ge=1)
 
 
 class MessageIn(BaseModel):
     """Exactly one of: what they typed, a chip they tapped about the Brief, or a review button."""
 
-    content: Optional[str] = Field(None, min_length=1, max_length=MAX_MESSAGE_CHARS)
+    content: Optional[str] = Field(None, min_length=1, max_length=MAX_TYPED_CHARS)
     chip: Optional[ChipIn] = None
     action: Optional[ActionIn] = None
 

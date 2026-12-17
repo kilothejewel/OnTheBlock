@@ -10,6 +10,8 @@ the message for clients that read FastAPI's usual field.
 import logging
 
 from fastapi import Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
 
@@ -49,10 +51,21 @@ async def account_required_handler(request: Request, exc) -> JSONResponse:
     return JSONResponse(status_code=401, content={**ACCOUNT_REQUIRED_BODY, "detail": ACCOUNT_REQUIRED_BODY["message"]})
 
 
+GONE = "gone"  # a validation error type: this request shape was removed (410, not 422)
+
+
+async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    gone = next((e for e in exc.errors() if e.get("type") == GONE), None)
+    if gone is not None:
+        return JSONResponse(status_code=410, content={"detail": gone.get("msg", "Gone")})
+    return await request_validation_exception_handler(request, exc)
+
+
 def install_error_handlers(app) -> None:
     from app.core.security import AccountRequired
 
     app.add_exception_handler(AccountRequired, account_required_handler)
+    app.add_exception_handler(RequestValidationError, validation_handler)
     app.add_exception_handler(ServiceUnavailable, service_unavailable_handler)
     app.add_exception_handler(OperationalError, database_unavailable_handler)
     app.add_exception_handler(InterfaceError, database_unavailable_handler)

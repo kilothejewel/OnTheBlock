@@ -4,6 +4,126 @@
  */
 
 export interface paths {
+    "/api/v1/admin/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Status
+         * @description Today's Plans against the cap, quota used per resource, and the circuit breakers. No user data.
+         */
+        get: operations["admin_status_api_v1_admin_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard Stats
+         * @description The dashboard (#177): Plans today and this month, errors, LLM fallback rate, new users and guests, quota use.
+         */
+        get: operations["dashboard_stats_api_v1_admin_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/city-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * City Demand
+         * @description Requested cities, most asked for first.
+         */
+        get: operations["city_demand_api_v1_admin_city_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Users
+         * @description Accounts (not guests), newest first, at most 50.
+         */
+        get: operations["find_users_api_v1_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Role
+         * @description Give an account a role. Admins can't change their own, so the last admin can't lock everyone out.
+         */
+        patch: operations["change_role_api_v1_admin_users__user_id__role_patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit Log
+         * @description The newest admin writes first.
+         */
+        get: operations["audit_log_api_v1_admin_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -50,6 +170,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh
+         * @description A new access token and refresh token for a refresh token (#50). The old
+         *     one is spent; within 30 s it still works once more, after that its reuse
+         *     signs every device of that sign-in out. Every refusal is the same 401.
+         */
+        post: operations["refresh_api_v1_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description Sign this session out everywhere it was refreshed. 204 even for an unknown token.
+         */
+        post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/guest": {
         parameters: {
             query?: never;
@@ -81,12 +243,19 @@ export interface paths {
         };
         /**
          * Read Current User
-         * @description Return the signed-in user's profile, or a guest's (no email or username).
+         * @description Return the signed-in user's profile, or a guest's (no email or username), with their role.
          */
         get: operations["read_current_user_api_v1_auth_me_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Me
+         * @description Delete the account and everything that is theirs (#61): chats, History,
+         *     Favorites and Plan counts. Asks for the password again; a wrong one is a
+         *     403 (not 401, which would sign the web app out). Guests have no account:
+         *     they get 401 account_required, and idle guests are removed after 30 days.
+         */
+        delete: operations["delete_me_api_v1_auth_me_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -140,11 +309,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List My Chats
+         * @description History (#173): your chats, newest activity first, with their latest Plan. Guests get `expires_at`.
+         */
+        get: operations["list_my_chats_api_v1_chats_get"];
         put?: never;
         /**
          * Create Chat
-         * @description Start a chat in a city. No Google or LLM calls.
+         * @description Start a chat in a live or beta city (a hidden or unknown one is a 422). No Google or LLM calls.
          */
         post: operations["create_chat_api_v1_chats_post"];
         delete?: never;
@@ -250,6 +423,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover */
+        get: operations["discover_api_v1_discover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/city-requests": {
         parameters: {
             query?: never;
@@ -271,28 +461,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/hotspots/recommend": {
+    "/api/v1/me/favourites": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Recommend Hotspots
-         * @description Search places in one of the supported cities with Google Places.
-         *
-         *     Rate limited to 20 requests/minute per client (each call hits Google Places).
-         *     Accounts only (a guest gets 401 account_required) until #128 moves Discover
-         *     to our catalogue; every search counts against the free Enterprise quota (#127).
-         */
-        get: operations["recommend_hotspots_api_v1_hotspots_recommend_get"];
+        /** List Favourites */
+        get: operations["list_favourites_api_v1_me_favourites_get"];
         put?: never;
-        post?: never;
+        /** Add Favourite */
+        post: operations["add_favourite_api_v1_me_favourites_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/favourites/{place_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Favourite */
+        delete: operations["delete_favourite_api_v1_me_favourites__place_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Favourite */
+        patch: operations["update_favourite_api_v1_me_favourites__place_id__patch"];
         trace?: never;
     };
     "/api/v1/hotspots/": {
@@ -304,13 +506,13 @@ export interface paths {
         };
         /**
          * List Saved Hotspots
-         * @description List all hotspots saved by the current authenticated user.
+         * @deprecated
          */
         get: operations["list_saved_hotspots_api_v1_hotspots__get"];
         put?: never;
         /**
          * Save Hotspot
-         * @description Save a hotspot to the current user's favorites.
+         * @deprecated
          */
         post: operations["save_hotspot_api_v1_hotspots__post"];
         delete?: never;
@@ -331,36 +533,9 @@ export interface paths {
         post?: never;
         /**
          * Delete Saved Hotspot
-         * @description Remove a hotspot from the current user's favorites.
+         * @deprecated
          */
         delete: operations["delete_saved_hotspot_api_v1_hotspots__google_place_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/itineraries/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate Itinerary
-         * @description Generate an AI travel itinerary based on target destination, budget, and vibes.
-         *     Guests can plan too (#125), under their own lower limits.
-         *     This does NOT save it to the DB immediately, allowing client previews first.
-         *
-         *     Rate limited to 5 requests/minute per user: each call fans out to OpenAI and
-         *     multiple Google Places lookups, making it the most expensive route in the API.
-         *     Each user can also start only OTB_PLANS_PER_USER_PER_DAY Plans a UTC day;
-         *     past that it's a 429 saying when the quota resets.
-         */
-        post: operations["generate_itinerary_api_v1_itineraries_generate_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -381,7 +556,7 @@ export interface paths {
         put?: never;
         /**
          * Save Itinerary
-         * @description Save a generated itinerary to the user's account.
+         * @description Save a chat's Plan to History by its Plan version id (#101). Accounts only.
          */
         post: operations["save_itinerary_api_v1_itineraries__post"];
         delete?: never;
@@ -497,13 +672,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountDelete
+         * @description Deleting an account (#61) asks for the password again.
+         */
+        AccountDelete: {
+            /** Password */
+            password: string;
+        };
         /** ActionIn */
         ActionIn: {
             /**
              * Action
              * @enum {string}
              */
-            action: "looks_good" | "cheaper" | "start_later" | "swap_stop" | "something_else";
+            action: "looks_good" | "cheaper" | "change_budget" | "start_later" | "swap_stop" | "something_else";
             /** Stop */
             stop?: number | null;
         };
@@ -518,6 +701,25 @@ export interface components {
             label: string;
             /** Url */
             url?: string | null;
+        };
+        /** AdminUser */
+        AdminUser: {
+            /** Id */
+            id: number;
+            /** Username */
+            username?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "moderator" | "admin";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** AnswerEvent */
         AnswerEvent: {
@@ -578,6 +780,34 @@ export interface components {
             aliases: string[];
             /** Reviewed */
             reviewed: boolean;
+        };
+        /** AuditEntry */
+        AuditEntry: {
+            /** Id */
+            id: number;
+            /** Actor Id */
+            actor_id?: number | null;
+            /** Actor */
+            actor?: string | null;
+            /** Action */
+            action: string;
+            /** Target Type */
+            target_type: string;
+            /** Target Id */
+            target_id?: string | null;
+            /** Before */
+            before?: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * Brief
@@ -731,8 +961,12 @@ export interface components {
         };
         /** ChatCreate */
         ChatCreate: {
-            /** City */
-            city: string;
+            /**
+             * City
+             * @description A live or beta city's slug; a hidden or unknown city gets a 422
+             * @enum {string}
+             */
+            city: "cape-town" | "johannesburg" | "durban" | "pretoria" | "stellenbosch" | "miami" | "london" | "tokyo";
         };
         /** ChatDetail */
         ChatDetail: {
@@ -778,6 +1012,15 @@ export interface components {
             /** Event */
             event: components["schemas"]["StatusEvent"] | components["schemas"]["BriefEvent"] | components["schemas"]["MessageEvent"] | components["schemas"]["StopEvent"] | components["schemas"]["PlanChangeEvent"] | components["schemas"]["PlanDoneEvent"] | components["schemas"]["AnswerEvent"] | components["schemas"]["FallbackEvent"] | components["schemas"]["ErrorEvent"];
         };
+        /** ChatList */
+        ChatList: {
+            /** Items */
+            items: components["schemas"]["ChatSummary"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+        };
         /** ChatMessageOut */
         ChatMessageOut: {
             /** Id */
@@ -804,6 +1047,28 @@ export interface components {
              */
             created_at: string;
         };
+        /** ChatSummary */
+        ChatSummary: {
+            /** Id */
+            id: string;
+            /** City */
+            city: string;
+            /** State */
+            state: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            plan?: components["schemas"]["PlanSummary"] | null;
+        };
         /** ChipIn */
         ChipIn: {
             /**
@@ -822,6 +1087,20 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /** CityDemand */
+        CityDemand: {
+            /** City */
+            city: string;
+            /** Requests */
+            requests: number;
+            /** People */
+            people: number;
+            /**
+             * Latest
+             * Format: date-time
+             */
+            latest: string;
         };
         /** CityOut */
         CityOut: {
@@ -859,6 +1138,41 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * DiscoverPlace
+         * @description A Discover result (#128): our catalogue's fields only, no Google data.
+         */
+        DiscoverPlace: {
+            /** Place Id */
+            place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /** Area */
+            area?: string | null;
+            /**
+             * Types
+             * @default
+             */
+            types?: string;
+            /**
+             * Interests
+             * @default []
+             */
+            interests?: string[];
+            /** Price Level */
+            price_level?: number | null;
+            /** Maps Url */
+            maps_url: string;
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
         };
         /** ErrorEvent */
         ErrorEvent: {
@@ -915,36 +1229,83 @@ export interface components {
             sources?: components["schemas"]["AnswerSource"][];
         };
         /**
-         * GeneratedItinerary
-         * @description A Plan from /itineraries/generate: not saved yet.
+         * FavouriteCreate
+         * @description Heart a place (#30): its catalogue id, or a Google or Demo place ID. Other fields are ignored.
          */
-        GeneratedItinerary: {
-            /** Title */
-            title: string;
-            /** Destination */
-            destination: string;
-            /**
-             * Duration Days
-             * @default 1
-             */
-            duration_days?: number;
+        FavouriteCreate: {
+            /** Place Id */
+            place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
+        };
+        /**
+         * FavouriteOut
+         * @description A Favorite with what our catalogue (or the Demo data) knows about it: no Google fields.
+         */
+        FavouriteOut: {
+            /** Id */
+            id: number;
+            /** Place Id */
+            place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
             /** City */
             city?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Visited
+             * @default false
+             */
+            visited?: boolean;
+            /**
+             * Unmatched
+             * @default false
+             */
+            unmatched?: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name?: string | null;
+            /** Area */
+            area?: string | null;
+            /** Address */
+            address?: string | null;
+            /**
+             * Types
+             * @default
+             */
+            types?: string;
+            /**
+             * Interests
+             * @default []
+             */
+            interests?: string[];
+            /** Price Level */
+            price_level?: number | null;
+            /** Price Min */
+            price_min?: number | null;
+            /** Price Max */
+            price_max?: number | null;
             /** Currency */
             currency?: string | null;
-            /**
-             * Budget
-             * @enum {string}
-             */
-            budget: "$" | "$$" | "$$$";
-            /** Items */
-            items: components["schemas"]["Stop"][];
+            /** Maps Url */
+            maps_url?: string | null;
             /**
              * Demo
-             * @description True when built from Demo data
              * @default false
              */
             demo?: boolean;
+        };
+        /** FavouriteUpdate */
+        FavouriteUpdate: {
+            /** Note */
+            note?: string | null;
+            /** Visited */
+            visited?: boolean | null;
         };
         /** GuestRequest */
         GuestRequest: {
@@ -956,55 +1317,6 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HotspotCreate */
-        HotspotCreate: {
-            /** Google Place Id */
-            google_place_id: string;
-            /** Name */
-            name: string;
-            /** Rating */
-            rating?: number | null;
-            /** User Rating Count */
-            user_rating_count?: number | null;
-            /** Address */
-            address?: string | null;
-            /** Latitude */
-            latitude?: number | null;
-            /** Longitude */
-            longitude?: number | null;
-            /** Price Level */
-            price_level?: number | null;
-            /** Types */
-            types?: string | null;
-        };
-        /** HotspotResponse */
-        HotspotResponse: {
-            /** Google Place Id */
-            google_place_id: string;
-            /** Name */
-            name: string;
-            /** Rating */
-            rating?: number | null;
-            /** User Rating Count */
-            user_rating_count?: number | null;
-            /** Address */
-            address?: string | null;
-            /** Latitude */
-            latitude?: number | null;
-            /** Longitude */
-            longitude?: number | null;
-            /** Price Level */
-            price_level?: number | null;
-            /** Types */
-            types?: string | null;
-            /** Id */
-            id: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
         /** InterestWeight */
         InterestWeight: {
             /** Interest */
@@ -1014,55 +1326,6 @@ export interface components {
              * @default 1
              */
             weight?: number;
-        };
-        /** ItineraryCreate */
-        ItineraryCreate: {
-            /** Title */
-            title: string;
-            /** Destination */
-            destination: string;
-            /**
-             * Duration Days
-             * @default 1
-             */
-            duration_days?: number;
-            /** City */
-            city?: string | null;
-            /** Currency */
-            currency?: string | null;
-            /**
-             * Budget
-             * @enum {string}
-             */
-            budget: "$" | "$$" | "$$$";
-            /** Items */
-            items: components["schemas"]["Stop"][];
-        };
-        /** ItineraryGenerate */
-        ItineraryGenerate: {
-            /**
-             * City
-             * @description A live or beta city's slug (e.g. 'cape-town'); see GET /cities
-             * @enum {string}
-             */
-            city: "cape-town" | "johannesburg" | "durban" | "pretoria" | "stellenbosch" | "miami" | "london" | "tokyo";
-            /**
-             * Budget
-             * @description Budget level ($, $$, or $$$)
-             * @enum {string}
-             */
-            budget: "$" | "$$" | "$$$";
-            /**
-             * Duration Days
-             * @description Itinerary length in days (1-7)
-             * @default 1
-             */
-            duration_days?: number;
-            /**
-             * Preferences
-             * @description Optional comma-separated vibes or preferences (e.g. 'art, vegan, nightlife')
-             */
-            preferences?: string | null;
         };
         /** ItineraryResponse */
         ItineraryResponse: {
@@ -1242,6 +1505,67 @@ export interface components {
             /** Trace Id */
             trace_id?: string | null;
         };
+        /**
+         * PlanSave
+         * @description Save a chat's Plan to History (#101). The server copies the Plan from its
+         *     own Plan version: Stops are never sent. A body with `items` (the old
+         *     shape) gets 410.
+         */
+        PlanSave: {
+            /**
+             * Plan Version Id
+             * @description From the chat's plan.done event
+             */
+            plan_version_id: string;
+            /**
+             * Title
+             * @description Defaults to the Plan's own title
+             */
+            title?: string | null;
+        };
+        /**
+         * PlanSummary
+         * @description The latest Plan of a chat, for a History card (#173).
+         */
+        PlanSummary: {
+            /** Id */
+            id: string;
+            /** Date */
+            date?: string | null;
+            /** Mode */
+            mode?: string | null;
+            /** Party Size */
+            party_size?: number | null;
+            /** Budget Amount */
+            budget_amount?: number | null;
+            /** Budget Basis */
+            budget_basis?: string | null;
+            /**
+             * Interests
+             * @default []
+             */
+            interests?: string[];
+            /** Stops */
+            stops: number;
+            /** Cover Place Id */
+            cover_place_id?: string | null;
+            /** Cover Kind */
+            cover_kind?: string | null;
+            /**
+             * Stop Titles
+             * @default []
+             */
+            stop_titles?: string[];
+            /** Total Min */
+            total_min?: number | null;
+            /** Total Max */
+            total_max?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** PlanVersionData */
         PlanVersionData: {
             /**
@@ -1273,10 +1597,23 @@ export interface components {
              */
             created_at: string;
         };
+        /** RefreshRequest */
+        RefreshRequest: {
+            /** Refresh Token */
+            refresh_token: string;
+        };
         /** RevertIn */
         RevertIn: {
             /** Version Id */
             version_id: string;
+        };
+        /** RoleChange */
+        RoleChange: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "moderator" | "admin";
         };
         /**
          * SavedStop
@@ -1365,65 +1702,6 @@ export interface components {
             type: "status";
             /** Text */
             text: string;
-        };
-        /**
-         * Stop
-         * @description One entry in a Plan's items: a place or activity at a time on a day.
-         */
-        Stop: {
-            /**
-             * Day
-             * @description Day of the Plan, from 1
-             * @default 1
-             */
-            day?: number;
-            /**
-             * Time
-             * @description Start time as shown, e.g. '09:00 AM'
-             */
-            time?: string | null;
-            /** Activity */
-            activity: string;
-            /** Description */
-            description?: string | null;
-            /**
-             * Estimated Cost
-             * @description Whole amount in the Plan's currency
-             * @default 0
-             */
-            estimated_cost?: number;
-            /** Location */
-            location?: string | null;
-            /** Address */
-            address?: string | null;
-            /** Google Place Id */
-            google_place_id?: string | null;
-            /**
-             * Verified
-             * @description True when the place was matched to a real candidate
-             * @default false
-             */
-            verified?: boolean;
-            /** Category */
-            category?: string | null;
-            /** Latitude */
-            latitude?: number | null;
-            /** Longitude */
-            longitude?: number | null;
-            /** Price Level */
-            price_level?: number | null;
-            /**
-             * Cost Min
-             * @description Per person, whole units of the Plan's currency; null when unknown
-             */
-            cost_min?: number | null;
-            /** Cost Max */
-            cost_max?: number | null;
-            /**
-             * Cost Basis
-             * @description Where the range came from (#96). beta_estimate: a rough estimate; unknown: price not confirmed
-             */
-            cost_basis?: ("fee_table" | "google_price_range" | "google_price_level" | "category_band" | "default" | "beta_estimate" | "unknown") | null;
         };
         /** StopEvent */
         StopEvent: {
@@ -1531,6 +1809,10 @@ export interface components {
              * @default bearer
              */
             token_type?: string;
+            /** Refresh Token */
+            refresh_token?: string | null;
+            /** Expires In */
+            expires_in?: number | null;
             /**
              * Is Guest
              * @default false
@@ -1601,6 +1883,12 @@ export interface components {
              */
             is_guest?: boolean;
             /**
+             * Role
+             * @default user
+             * @enum {string}
+             */
+            role?: "user" | "moderator" | "admin";
+            /**
              * Created At
              * Format: date-time
              */
@@ -1628,6 +1916,169 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    admin_status_api_v1_admin_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    dashboard_stats_api_v1_admin_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    city_demand_api_v1_admin_city_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityDemand"][];
+                };
+            };
+        };
+    };
+    find_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: {
+                /** @description Part of a username or email */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_role_api_v1_admin_users__user_id__role_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_log_api_v1_admin_audit_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_api_v1_auth_register_post: {
         parameters: {
             query?: never;
@@ -1694,6 +2145,70 @@ export interface operations {
             };
         };
     };
+    refresh_api_v1_auth_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Token"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_guest_session_api_v1_auth_guest_post: {
         parameters: {
             query?: never;
@@ -1743,6 +2258,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    delete_me_api_v1_auth_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1802,6 +2348,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Brief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_chats_api_v1_chats_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatList"];
                 };
             };
             /** @description Validation Error */
@@ -2000,6 +2578,39 @@ export interface operations {
             };
         };
     };
+    discover_api_v1_discover_get: {
+        parameters: {
+            query: {
+                city?: "cape-town" | "johannesburg" | "durban" | "pretoria" | "stellenbosch" | "miami" | "london" | "tokyo";
+                q: string;
+                area?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverPlace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_city_api_v1_city_requests_post: {
         parameters: {
             query?: never;
@@ -2033,12 +2644,9 @@ export interface operations {
             };
         };
     };
-    recommend_hotspots_api_v1_hotspots_recommend_get: {
+    list_favourites_api_v1_me_favourites_get: {
         parameters: {
-            query: {
-                query: string;
-                city?: "cape-town" | "johannesburg" | "durban" | "pretoria" | "stellenbosch" | "miami" | "london" | "tokyo";
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -2051,7 +2659,95 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HotspotCreate"][];
+                    "application/json": components["schemas"]["FavouriteOut"][];
+                };
+            };
+        };
+    };
+    add_favourite_api_v1_me_favourites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavouriteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavouriteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_favourite_api_v1_me_favourites__place_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_favourite_api_v1_me_favourites__place_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavouriteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavouriteOut"];
                 };
             };
             /** @description Validation Error */
@@ -2080,7 +2776,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HotspotResponse"][];
+                    "application/json": components["schemas"]["FavouriteOut"][];
                 };
             };
         };
@@ -2094,7 +2790,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["HotspotCreate"];
+                "application/json": components["schemas"]["FavouriteCreate"];
             };
         };
         responses: {
@@ -2104,7 +2800,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HotspotResponse"];
+                    "application/json": components["schemas"]["FavouriteOut"];
                 };
             };
             /** @description Validation Error */
@@ -2147,39 +2843,6 @@ export interface operations {
             };
         };
     };
-    generate_itinerary_api_v1_itineraries_generate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ItineraryGenerate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedItinerary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_saved_itineraries_api_v1_itineraries__get: {
         parameters: {
             query?: never;
@@ -2209,10 +2872,19 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ItineraryCreate"];
+                "application/json": components["schemas"]["PlanSave"];
             };
         };
         responses: {
+            /** @description This Plan version was already saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryResponse"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {
@@ -2221,6 +2893,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ItineraryResponse"];
                 };
+            };
+            /** @description No such Plan version in your chats */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The old shape, with items */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

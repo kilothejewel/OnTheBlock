@@ -53,7 +53,7 @@ class ChipAnswer:
 class ReviewAction:
     """A tapped review chip; `stop` is set when the user picked which Stop to swap."""
 
-    action: Literal["looks_good", "cheaper", "start_later", "swap_stop", "something_else"]
+    action: Literal["looks_good", "cheaper", "change_budget", "start_later", "swap_stop", "something_else"]
     stop: Optional[int] = None
 
 
@@ -117,11 +117,12 @@ NOTHING_YET = "There's no plan yet. Let's make one first."
 REVIEW_CHIPS = [
     Chip("Looks good", {"action": "looks_good"}),
     Chip("Make it cheaper", {"action": "cheaper"}),
+    Chip("Change budget", {"action": "change_budget"}),
     Chip("Start later", {"action": "start_later"}),
     Chip("Swap a stop", {"action": "swap_stop"}),
     Chip("Something else", {"action": "something_else"}),
 ]
-BUDGET_AMOUNTS = {"ZAR": [500, 1000, 2000], "USD": [50, 100, 200], "GBP": [40, 80, 150], "JPY": [5000, 10000, 20000]}
+BUDGET_AMOUNTS = {"ZAR": [300, 500, 1000, 2000], "USD": [50, 100, 200], "GBP": [40, 80, 150], "JPY": [5000, 10000, 20000]}
 SYMBOLS = {"ZAR": "R", "USD": "$", "GBP": "£", "JPY": "¥"}
 INTEREST_CHIPS = ["nature", "beach", "food", "coffee", "wine", "markets", "art", "history", "live_music", "clubbing", "bars", "family"]
 
@@ -243,13 +244,16 @@ def _review_change(kind: str, changes_made: int, stops: Sequence[int] = (), deta
     return Step("change", "refining", change=ChangeRequest(stops=list(stops), kind=kind, detail=detail), brief_patch=brief_patch)
 
 
-def _on_review_action(action: ReviewAction, state: State, plan_stops: int, changes_made: int, is_guest: bool) -> Step:
+def _on_review_action(action: ReviewAction, state: State, plan_stops: int, changes_made: int, is_guest: bool,
+                      brief: Dict[str, Any]) -> Step:
     if state not in ("reviewing", "confirmed"):
         return Step("wait", state, say=NOTHING_YET if state == "collecting" else "")
     if action.action == "looks_good":
         return Step("confirm", "confirmed", say=CONFIRMED_GUEST if is_guest else CONFIRMED, account_required=is_guest)
     if action.action == "cheaper":
         return _review_change("cheaper", changes_made)
+    if action.action == "change_budget":  # the amount chips come back as a Brief chip, which re-plans
+        return _ask("budget_amount", brief, state="reviewing")
     if action.action == "start_later":
         return _review_change("later", changes_made)
     if action.action == "swap_stop":
@@ -302,7 +306,7 @@ async def next_step(
         return _collect(brief, patch)
 
     if isinstance(message, ReviewAction):
-        return _on_review_action(message, state, plan_stops, changes_made, is_guest)
+        return _on_review_action(message, state, plan_stops, changes_made, is_guest, brief)
 
     turns = list(history) + [Turn(role="user", text=message.text)]
     understood: Understanding = await understand(

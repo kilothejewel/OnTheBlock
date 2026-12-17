@@ -65,13 +65,13 @@ v2 runs on free tiers only. The code stops first (the quota guard, `app/services
 | Provider | Project / key | Limit set at the provider | Why |
 | --- | --- | --- | --- |
 | Google Places | `otb-live` · `OTB_GOOGLE_LIVE_KEY` | Place Details **30/day**, nothing else | Live check of final Stops (#93): about 930 Enterprise calls a month, under the 1,000 free |
-| Google Places | `otb-display` · `OTB_GOOGLE_DISPLAY_KEY` | Place Details **160/day**, Place Photos **30/day**, Text Search **30/day** | Display details (#29), photos, Discover search until #128 |
+| Google Places | `otb-display` · `OTB_GOOGLE_DISPLAY_KEY` | Place Details **160/day**, Place Photos **30/day** | Display details (#29) and photos. Discover searches our own catalogue (#128), so this key makes no Text Search call |
 | Google Places | `otb-matching` · GitHub Actions secret only | Text Search **1,000/day** | The IDs-only matching job (#120), field mask `places.id` |
 | Google Cloud billing | the billing account | Budget alert at **USD 1**; budget → Pub/Sub → function that disables billing | Places stops ("not confirmed") instead of charging |
 | Gemini | AI Studio key on a project with **no billing account** | Free tier only | Intake and compose (#90) |
 | Groq | Free plan, **no card** | Free plan only | Second LLM provider (#90) |
 
-Don't raise any Text Search quota above 30/day until #127 has merged. Without the split keys (local dev), the API uses `OTB_GOOGLE_PLACES_API_KEY` for everything.
+Without the split keys (local dev), the API uses `OTB_GOOGLE_PLACES_API_KEY` for everything.
 
 > TODO(cameron): confirm once set. Each row is the target; tick it off in #44 once the console matches.
 
@@ -82,8 +82,13 @@ Every route that can reach Google or an LLM needs a token; `tests/test_user_limi
 | Access | Dependency | Routes |
 | --- | --- | --- |
 | Public | none | `/health`, `/cities`, `/cities/{slug}/areas`, `/auth/register`, `/auth/login`, `/auth/guest` |
-| Guest or Account | `get_actor` | `/auth/me`, `/itineraries/generate`, `/places`, `/places/{id}/photo`, `/city-requests` (5 a day), the chat (#100) |
-| Account only | `require_account` | Trips (`/itineraries`), Saved places (`/hotspots`); a Guest gets 401 `account_required` |
+| Guest or Account | `get_actor` | `/auth/me`, `/places`, `/places/{id}/photo`, `/city-requests` (5 a day), the chat (#100) |
+| Account only | `require_account` | Trips (`/itineraries`), Favorites (`/me/favourites`, and the deprecated `/hotspots` alias), `DELETE /auth/me` (deletes the account and everything that is theirs, #61; asks for the password, 5 a minute); a Guest gets 401 `account_required` |
+| Moderators and admins | `require_role("moderator")` / `require_role("admin")` | Every route under `/admin/*`. Moderators read `/admin/status` (today's Plans, quota use, breaker states) and `/admin/city-requests`; admins also manage roles (`/admin/users`) and read `/admin/audit`. Roles are `users.role`; grant one with `python -m app.admin grant <email> <role>`. An email in `OTB_ADMIN_EMAILS` (JSON list) is an admin too, so the first admin can sign in. Users and guests get 403. Every admin write calls `app.services.audit.record` in the same transaction |
+
+Capacity (#115): at most `OTB_DAILY_PLAN_CAP` (200) new Plans a UTC day for everyone together; past it a new Plan gets "We're at capacity today" (`at_capacity`, not retryable) and saved Plans still read. Google and each LLM provider have a circuit breaker: `OTB_BREAKER_FAILURES` (5) failures within `OTB_BREAKER_WINDOW_SECONDS` (60) open it for `OTB_BREAKER_COOLDOWN_SECONDS` (60), then one trial call decides. While Google's is open, Stops are unconfirmed; while an LLM's is open, the chain moves to the next provider. Never Demo data.
+
+Chat limits (#116), per user (a Guest counts as one): a typed message is at most 500 characters, a chat takes `OTB_MESSAGES_PER_CHAT` (30) messages, and a user sends `OTB_MESSAGES_PER_USER_PER_DAY` (40) a UTC day over all their chats. Past a limit the message is a 429 `{code, message, retryable: false}` that says when to try again. After `OTB_OFF_TOPIC_STRIKES` (2) off-topic messages in a row, the rules alone read the next ones (no LLM) until one moves the chat on.
 
 Guests (#125): `POST /auth/guest` gives a 30-day token. Limits: `OTB_GUEST_SESSIONS_PER_IP_DAY` (3) new sessions per IP, `OTB_GUEST_PLANS_PER_DAY` (1) Plans per Guest, `OTB_GUEST_PLANS_PER_IP_DAY` (3) and `OTB_GUEST_PLANS_DAY_CAP` (30) for all Guests, and Google calls in the `guests` quota pool. IPs are counted under a keyed hash, never stored. Guests idle for `OTB_GUEST_IDLE_DAYS` (30) are deleted when new Guests arrive. Set `OTB_TURNSTILE_SECRET` to require a Cloudflare Turnstile check.
 

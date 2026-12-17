@@ -1,11 +1,11 @@
 from datetime import datetime
 from typing import Any, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
-from app.core.cities import PlannableCity
+from app.core.errors import GONE
 
-Budget = Literal["$", "$$", "$$$"]
 CostBasis = Literal["fee_table", "google_price_range", "google_price_level", "category_band", "default", "beta_estimate", "unknown"]
 
 
@@ -74,19 +74,6 @@ class ItineraryBase(BaseModel):
     currency: Optional[str] = None  # ISO 4217 code that estimated costs are in
 
 
-class ItineraryCreate(ItineraryBase):
-    budget: Budget
-    items: List[Stop]
-
-
-class GeneratedItinerary(ItineraryBase):
-    """A Plan from /itineraries/generate: not saved yet."""
-
-    budget: Budget
-    items: List[Stop]
-    demo: bool = Field(False, description="True when built from Demo data")
-
-
 class ItineraryResponse(ItineraryBase):
     # Read side: saved Plans keep whatever they were saved with.
     budget: str
@@ -100,8 +87,21 @@ class ItineraryResponse(ItineraryBase):
         "from_attributes": True
     }
 
-class ItineraryGenerate(BaseModel):
-    city: PlannableCity = Field(..., description="A live or beta city's slug (e.g. 'cape-town'); see GET /cities")
-    budget: Budget = Field(..., description="Budget level ($, $$, or $$$)")
-    duration_days: int = Field(1, ge=1, le=7, description="Itinerary length in days (1-7)")
-    preferences: Optional[str] = Field(None, max_length=200, description="Optional comma-separated vibes or preferences (e.g. 'art, vegan, nightlife')")
+class PlanSave(BaseModel):
+    """
+    Save a chat's Plan to History (#101). The server copies the Plan from its
+    own Plan version: Stops are never sent. A body with `items` (the old
+    shape) gets 410.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    plan_version_id: str = Field(..., min_length=1, max_length=36, description="From the chat's plan.done event")
+    title: Optional[str] = Field(None, min_length=1, max_length=80, description="Defaults to the Plan's own title")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_client_stops(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "items" in data:
+            raise PydanticCustomError(GONE, "Plans are saved by plan_version_id now; sending items is no longer supported.")
+        return data

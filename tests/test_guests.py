@@ -11,7 +11,7 @@ from app.models.chat import Chat, ChatMessage
 from app.models.user import User
 from app.services import guests
 
-PLAN = {"city": "cape-town", "budget": "$$", "duration_days": 1}
+from tests.test_user_limits import fixed_today, plan, plan_error  # noqa: F401 (fixed_today: autouse)
 ACCOUNT = {"email": "thandi@example.com", "username": "thandi", "password": "supersecret123"}
 
 
@@ -51,13 +51,12 @@ class TestSessions:
 
     def test_guests_can_plan_and_see_place_details(self, client):
         _, headers = new_guest(client)
-        assert client.post("/api/v1/itineraries/generate", json=PLAN, headers=headers).status_code == 200
+        assert plan(client, headers) == "ok"
         assert client.get("/api/v1/places?ids=mock_cape-town_1", headers=headers).status_code == 200
 
     @pytest.mark.parametrize("method, path", [
         ("GET", "/api/v1/itineraries/"), ("POST", "/api/v1/itineraries/"), ("GET", "/api/v1/hotspots/"),
         ("POST", "/api/v1/hotspots/"), ("DELETE", "/api/v1/itineraries/1"),
-        ("GET", "/api/v1/hotspots/recommend?query=cafes&city=cape-town"),  # Discover search (#127, until #128)
     ])
     def test_a_guest_token_on_trips_or_saved_places_gets_account_required(self, client, method, path):
         _, headers = new_guest(client)
@@ -118,16 +117,16 @@ class TestClaiming:
         client.post("/api/v1/auth/register", json=ACCOUNT)
         account = {"Authorization": "Bearer " + client.post("/api/v1/auth/login", json={"identifier": "thandi", "password": "supersecret123"}).json()["access_token"]}
         for _ in range(3):
-            client.post("/api/v1/itineraries/generate", json=PLAN, headers=account)
+            plan(client, account)
         _, guest = new_guest(client)
         for _ in range(2):
-            assert client.post("/api/v1/itineraries/generate", json=PLAN, headers=guest).status_code == 200
+            assert plan(client, guest) == "ok"
 
         client.post("/api/v1/auth/login", json={"identifier": "thandi", "password": "supersecret123"}, headers=guest)
 
         used = db_session.execute(text("SELECT used FROM plan_quota_usage")).scalars().all()
         assert used == [5]
-        assert client.post("/api/v1/itineraries/generate", json=PLAN, headers=account).status_code == 429
+        assert plan(client, account) == "plan_limit"
 
     @pytest.mark.parametrize("claim", ["register", "login"])
     def test_a_claimed_guest_token_is_rejected_afterwards(self, client, claim):
@@ -148,19 +147,18 @@ class TestClaiming:
 class TestGuestLimits:
     def test_the_2nd_guest_plan_in_a_day_is_refused_with_a_sign_up_offer(self, client):
         _, headers = new_guest(client)
-        assert client.post("/api/v1/itineraries/generate", json=PLAN, headers=headers).status_code == 200
-        resp = client.post("/api/v1/itineraries/generate", json=PLAN, headers=headers)
-        assert resp.status_code == 429
-        assert resp.json()["code"] == "account_required"
-        assert "Create a free account" in resp.json()["detail"]
+        assert plan(client, headers) == "ok"
+        refused = plan_error(client, headers)
+        assert refused["code"] == "account_required"
+        assert "Create a free account" in refused["message"]
 
     def test_guest_plans_per_ip_are_limited(self, client, monkeypatch):
         monkeypatch.setattr(settings, "GUEST_SESSIONS_PER_IP_DAY", 10)
         statuses = []
         for _ in range(4):
             _, headers = new_guest(client)
-            statuses.append(client.post("/api/v1/itineraries/generate", json=PLAN, headers=headers).status_code)
-        assert statuses == [200, 200, 200, 429]
+            statuses.append(plan(client, headers))
+        assert statuses == ["ok", "ok", "ok", "account_required"]
 
     def test_all_guests_share_a_daily_cap(self, client, monkeypatch):
         monkeypatch.setattr(settings, "GUEST_SESSIONS_PER_IP_DAY", 10)
@@ -169,8 +167,8 @@ class TestGuestLimits:
         statuses = []
         for _ in range(3):
             _, headers = new_guest(client)
-            statuses.append(client.post("/api/v1/itineraries/generate", json=PLAN, headers=headers).json().get("limit"))
-        assert statuses[-1] == "all_guests"
+            statuses.append(plan(client, headers))
+        assert statuses == ["ok", "ok", "account_required"]
 
     def test_guests_use_the_guests_quota_pool_for_google(self, client, monkeypatch):
         from app.routers import places as places_router

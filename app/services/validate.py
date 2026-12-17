@@ -141,7 +141,8 @@ def check_too_far(plan: ComposedPlan, brief: Brief) -> List[Issue]:
     issues = []
     for i, leg in enumerate(plan.legs):
         limit = MAX_WALK_MINUTES if leg.mode == "walk" else MAX_CAR_MINUTES
-        if leg.minutes > limit:
+        waiting = settings.LEG_PICKUP_MINUTES if leg.mode == "e_hailing" else 0  # a wait for the car isn't distance
+        if leg.minutes - waiting > limit:
             issues.append(Issue("too_far", i + 1, f"{leg.minutes} min {leg.mode}"))  # the Stop the leg goes to
     return issues
 

@@ -56,3 +56,49 @@ export function totalLine(t: Total, currency: string, budget?: number | null): s
 export function overBudget(t: Total, budget?: number | null): boolean {
   return budget != null && t.max > budget;
 }
+
+export interface Breakdown {
+  stops: number; // top of the range, per person
+  transport: number;
+  left: number; // headroom under the budget
+  over: number; // how far the top of the range goes past it
+}
+
+/** The top of the range split into Stops and transport, against the budget, for the bar (#104). */
+export function breakdown(stops: Array<Costed & { travel_to_next?: Costed | null }>, budget?: number | null): Breakdown {
+  const sum = (items: Costed[]) => items.reduce((n, c) => n + (c.cost_max ?? 0), 0);
+  const places = sum(stops);
+  const transport = sum(stops.flatMap((s) => (s.travel_to_next ? [s.travel_to_next] : [])));
+  const spent = places + transport;
+  const hasBudget = budget != null && budget > 0;
+  return {
+    stops: places,
+    transport,
+    left: hasBudget ? Math.max(0, budget - spent) : 0,
+    over: hasBudget ? Math.max(0, spent - budget) : 0,
+  };
+}
+
+/** One line when the top of the range is within 10% under the budget; null otherwise. */
+export function closeToBudget(t: Total, budget: number | null | undefined, currency: string): string | null {
+  if (budget == null || budget <= 0 || t.max > budget || t.max < budget * 0.9) return null;
+  const left = budget - t.max;
+  return left < 1 ? 'Right at your budget per person.' : `Close to your budget: about ${money(left, currency)} left per person.`;
+}
+
+const BASES: Record<string, string> = {
+  fee_table: 'the entry fee',
+  google_price_range: "Google's price range",
+  google_price_level: "Google's price level",
+  category_band: 'what this kind of place usually costs',
+  default: 'what this part of the day usually costs',
+  beta_estimate: 'a rough estimate for a beta city',
+  e_hailing_rates: 'typical e-hailing fares',
+  parking_rates: 'local parking rates',
+  free: 'free',
+};
+
+/** Where a cost comes from, in plain words ("the entry fee"). */
+export function basisLabel(basis: string): string {
+  return BASES[basis] ?? basis.replaceAll('_', ' ');
+}

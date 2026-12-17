@@ -126,6 +126,16 @@ class Quota:
             return False
         return True
 
+    def give_back(self, resource: str, n: int = 1, pool: str = "users") -> None:
+        """Undo a take that wasn't used (e.g. a Plan that failed). Never below zero."""
+        today = self.clock().astimezone(timezone.utc).date()
+        with self.bind.begin() as conn:
+            for period, starts, row_pool, _ in self._rows(resource, pool, today):
+                conn.execute(_table.update().where(
+                    _table.c.period == period, _table.c.starts == starts, _table.c.resource == resource,
+                    _table.c.pool == row_pool, _table.c.used >= n,
+                ).values(used=_table.c.used - n))
+
     def report(self) -> List[Dict[str, object]]:
         """
         Today's and this month's use of every resource that has been used, with

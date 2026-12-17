@@ -145,6 +145,15 @@ async def test_too_far():
     assert [(i.code, i.stop) for i in check_too_far(plan, b)] == [("too_far", 1)]
 
 
+async def test_waiting_for_a_ride_does_not_make_a_place_too_far():
+    """City Bowl to Kirstenbosch is about 22 min by car; the 5 min e-hailing pickup isn't distance."""
+    bowl = place("Breakfast In Gardens", ("food",), area="city-bowl", where=(-33.9237, 18.4210))
+    garden = place("Kirstenbosch", area="kirstenbosch", where=(-33.9856, 18.4301))
+    plan, b = await make([LUNCH, HIKE], [[bowl], [garden]])
+    assert plan.legs[0].mode == "e_hailing" and plan.legs[0].minutes > 25
+    assert check_too_far(plan, b) == []
+
+
 async def test_after_sunset():
     plan, b = await make([HIKE], [[place("Park")]])
     assert check_after_sunset(plan, b) == []

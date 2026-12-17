@@ -16,7 +16,7 @@
 
 On the Block is a planner for a day or night out in South Africa. Tell it what you're after ("a hike, then sundowners and a jol, under R1,000") and it builds a Plan: a short run of real Stops near each other, on the city's clock, with costs in rands. Save the places you like as Favorites and find your past Plans in History.
 
-Cape Town comes first, then Johannesburg, Durban, Pretoria and Stellenbosch ([ADR 0005](docs/adr/0005-south-africa-first.md)). Miami, London and Tokyo are available as beta. The chat planner is being built now; the [roadmap](docs/roadmap.md) shows where it stands, and today's site still uses the original form planner.
+Cape Town comes first, then Johannesburg, Durban, Pretoria and Stellenbosch ([ADR 0005](docs/adr/0005-south-africa-first.md)). Miami, London and Tokyo are available as beta. You plan by chatting: the Plan tab is the chat planner, and the [roadmap](docs/roadmap.md) shows what comes next.
 
 ## Quickstart
 
@@ -46,8 +46,6 @@ Open http://localhost:5273. Full setup, including real data and tests, is in [CO
 | Tests and CI | pytest, Vitest, GitHub Actions on every pull request |
 | Hosting | Render (API), Netlify (web), Neon (data), all on free plans |
 | Mobile (later) | Expo React Native on the same API |
-
-The original form planner now uses the same free LLM chain until it's retired (#118).
 
 ## Where it's going
 

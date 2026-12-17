@@ -20,8 +20,8 @@ import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
@@ -34,7 +34,7 @@ from app.models.chat import BriefVersion, Chat, ChatMessage, PlanVersion, Unansw
 from app.models.place import Place
 from app.models.user import User
 from app.schemas.brief import Brief, readable_errors, today_in
-from app.schemas.chat import ChatOut, PlanVersionOut, StoredStop
+from app.schemas.chat import ChatList, ChatOut, PlanVersionOut, StoredStop
 from app.schemas.chat_events import (
     AnswerEvent, BriefEvent, ChatCreate, ChatEventStream, ChipOut, ErrorEvent, FallbackEvent, MessageEvent, MessageIn, RevertIn,
     StatusEvent,
@@ -42,9 +42,13 @@ from app.schemas.chat_events import (
 from app.schemas.llm import Turn
 from app.services.answer import PlaceInPlan, evidence_for, links_for, resolve_place
 from app.services.answer import answer as answer_question
+from app.services.history import save_plan
+from app.services.chat_history import BadCursor, list_chats
+from app.services.capacity import AT_CAPACITY, give_back_plan_capacity, take_plan_capacity
+from app.services.chat_limits import refusal, rules_only
 from app.services.conversation import ChipAnswer, ReviewAction, Typed, after_plan, merge, missing, next_step
 from app.services.guests import take_guest_plan
-from app.services.llm import request_country
+from app.services.llm import RulesLLMClient, request_country
 from app.services.places import places_service
 from app.services.plan_quota import give_back_plan, take_plan
 from app.services.costs import Cost
@@ -85,9 +89,7 @@ def _latest_brief(db: Session, chat: Chat) -> BriefVersion:
 
 @router.post("", response_model=ChatDetail, status_code=status.HTTP_201_CREATED)
 def create_chat(body: ChatCreate, db: Session = Depends(get_db), actor: User = Depends(get_actor)) -> ChatDetail:
-    """Start a chat in a city. No Google or LLM calls."""
-    if body.city not in CITIES:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Unknown city {body.city!r}")
+    """Start a chat in a live or beta city (a hidden or unknown one is a 422). No Google or LLM calls."""
     chat = Chat(user_id=actor.id, city=body.city, state="collecting")
     db.add(chat)
     db.flush()
@@ -95,6 +97,20 @@ def create_chat(body: ChatCreate, db: Session = Depends(get_db), actor: User = D
     db.commit()
     db.refresh(chat)
     return get_chat(chat.id, db, actor)
+
+
+@router.get("", response_model=ChatList)
+def list_my_chats(
+    cursor: Optional[str] = Query(None, max_length=200),
+    limit: int = Query(20, ge=1, le=50),
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_actor),
+) -> ChatList:
+    """History (#173): your chats, newest activity first, with their latest Plan. Guests get `expires_at`."""
+    try:
+        return ChatList(**list_chats(db, actor, cursor, limit))
+    except BadCursor as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
 
 @router.get("/{chat_id}", response_model=ChatDetail)
@@ -131,6 +147,13 @@ def _message(body: MessageIn):
     return Typed(body.content), body.content
 
 
+def _progress(step) -> bool:
+    """Whether a message moved the chat on: it added to the Brief, or planned, changed, answered or confirmed."""
+    patch = step.brief_patch.model_dump(exclude_none=True) if step.brief_patch is not None else {}
+    added = any(value not in ([], {}, "") for value in patch.values())
+    return added or step.kind in ("plan", "change", "answer", "confirm", "emergency")
+
+
 class _Turn:
     """One message's work, emitting events as it goes."""
 
@@ -164,7 +187,10 @@ class _Turn:
         message, shown = _message(body)
         history = [Turn(role=m.role, text=m.content) for m in
                    db.query(ChatMessage).filter_by(chat_id=chat.id).order_by(ChatMessage.id.desc()).limit(HISTORY_TURNS)][::-1]
-        db.add(ChatMessage(chat_id=chat.id, role="user", content=shown[:2000]))
+        quiet = rules_only(db, chat)  # off topic a few times in a row: no LLM until back on topic (#116)
+        typed = body.chip is None and body.action is None
+        user_row = ChatMessage(chat_id=chat.id, role="user", content=shown[:2000], kind="text" if typed else "chip")
+        db.add(user_row)
         db.commit()
 
         brief_row = _latest_brief(db, chat)
@@ -177,7 +203,8 @@ class _Turn:
         started = time.perf_counter()
         step = await next_step(chat.state, brief, message, plan_stops=plan_stops, changes_made=max(0, len(versions) - 1),
                                is_guest=self.actor.is_guest, history=history,
-                               country=request_country(dict(self.request.headers)), pool=self.pool)
+                               country=request_country(dict(self.request.headers)), pool=self.pool,
+                               llm=RulesLLMClient() if quiet else None)
         self.intake_ms = round((time.perf_counter() - started) * 1000, 1)
         self.used_llm = step.used_llm
 
@@ -187,6 +214,8 @@ class _Turn:
             db.add(brief_row)
             await self.emit(BriefEvent(demo=self.demo, brief=brief, missing=missing(brief)))
 
+        if step.kind == "redirect" or (quiet and not _progress(step)):
+            user_row.meta = {"off_topic": True}  # still off topic: the rules keep reading the next one
         previous_state = chat.state
         chat.state = step.state
         db.commit()
@@ -200,6 +229,9 @@ class _Turn:
             await self.message(step.reminder)
         elif step.kind == "emergency":
             await self.fallback(emergency())  # fixed words, never an LLM's (#170 level 5)
+        elif step.kind == "confirm" and not self.actor.is_guest and versions:
+            save_plan(db, self.actor, versions[0].id)  # History (#101); saving again returns the same Trip
+            await self.message(step.say, step.chips, step.account_required)
         elif step.kind == "redirect":
             await self.fallback(off_topic())
             await self.message(step.reminder)
@@ -219,12 +251,17 @@ class _Turn:
             await self.error("brief_invalid", " ".join(readable_errors(exc)) or "That plan needs a bit more detail.")
             return
 
+        if not take_plan_capacity(self.pool):  # everyone's Plans today (#115); a saved Plan can still be read
+            chat.state = back_to
+            await self.error("at_capacity", AT_CAPACITY)
+            return
         quota = take_plan(db, actor)
         allowed = quota.allowed
         if allowed and actor.is_guest and take_guest_plan(self.request.client.host if self.request.client else None):
             give_back_plan(db, actor, quota.day)  # this network's guests have had their Plans today
             allowed = False
         if not allowed:
+            give_back_plan_capacity(self.pool)
             chat.state = back_to
             code = "account_required" if actor.is_guest else "plan_limit"
             text = ("Guests can make a few Plans a day. Create a free account to keep planning." if actor.is_guest
@@ -239,12 +276,14 @@ class _Turn:
                             demo=self.demo, country=request_country(dict(self.request.headers)), pool=self.pool, trace=trace)
         except NoPlaces:
             give_back_plan(db, actor, quota.day)
+            give_back_plan_capacity(self.pool)
             chat.state = back_to if back_to != "planning" else "collecting"
             await self.error("no_places", NO_PLACES.format(city=CITIES[brief.city].name))
             trace.finish(db, "no_places")
             return
         except Exception:
             give_back_plan(db, actor, quota.day)
+            give_back_plan_capacity(self.pool)
             raise
         trace.finish(db, "ok")
         review = after_plan(chat.state)
@@ -365,6 +404,11 @@ def _sse(event: BaseModel) -> str:
 async def send_message(chat_id: str, body: MessageIn, request: Request, db: Session = Depends(get_db),
                        actor: User = Depends(get_actor)) -> StreamingResponse:
     chat = _own_chat(db, chat_id, actor)
+    refused = refusal(db, chat, actor)
+    if refused is not None:
+        code, text = refused
+        return JSONResponse(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            content={"code": code, "message": text, "retryable": False, "detail": text})
     queue: asyncio.Queue = asyncio.Queue()
 
     async def emit(event: BaseModel) -> None:

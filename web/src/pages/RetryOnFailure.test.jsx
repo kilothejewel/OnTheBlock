@@ -11,10 +11,15 @@ const UNAVAILABLE = {
   code: 'places_unavailable', retryable: true,
   message: "We couldn't find places in Cape Town for your Plan right now. Please try again in a moment.",
 };
-const PLAN = {
-  title: 'A day out in Cape Town', destination: 'Cape Town', budget: '$$', duration_days: 1, city: 'cape-town',
-  currency: 'ZAR', demo: false, items: [{ day: 1, time: '09:00 AM', activity: 'Breakfast', location: 'Real Bistro', estimated_cost: 120, verified: true }],
-};
+const CHAT = { id: 'chat-1', city: 'cape-town', state: 'collecting', brief: { city: 'cape-town' }, messages: [], plan_versions: [],
+  created_at: '2026-12-03T08:00:00', updated_at: '2026-12-03T08:00:00' };
+const stream = (...events) => events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify({ demo: false, ...e })}\n\n`).join('');
+const PLAN = stream(
+  { type: 'plan.stop', stop: { index: 1, slot_kind: 'activity', start_time: '09:00', end_time: '12:00', name: 'Real Bistro', area: 'Gardens',
+    maps_url: 'https://www.google.com/maps/search/?api=1&query=Real+Bistro', title: 'Real Bistro', why: 'Good breakfast.', tip: null,
+    cost_min: 100, cost_max: 120, cost_basis: 'category_band', badges: [], sources: [], travel_to_next: null } },
+  { type: 'plan.done', plan_version_id: 'pv-1', title: 'A day out in Cape Town', total_min: 100, total_max: 120, currency: 'ZAR', notes: [] },
+);
 
 // Answers per "METHOD /path"; a list is used up in order.
 function api(routes) {
@@ -24,6 +29,7 @@ function api(routes) {
     calls.push(key);
     const route = routes[key];
     const [status, body] = Array.isArray(route?.[0]) ? route.shift() : route || [404, { detail: 'Not found' }];
+    if (typeof body === 'string') return new Response(body, { status, headers: { 'Content-Type': 'text/event-stream' } });
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   }));
   return calls;
@@ -44,29 +50,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const BASE = { 'GET /cities': [200, CITIES], 'GET /hotspots/': [200, []], 'GET /itineraries/': [200, []] };
+const BASE = { 'GET /cities': [200, CITIES], 'GET /me/favourites': [200, []], 'GET /itineraries/': [200, []], 'POST /chats': [201, CHAT] };
+const MESSAGES = 'POST /chats/chat-1/messages';
+
+async function askForAPlan() {
+  const box = await screen.findByPlaceholderText('Type a message');
+  fireEvent.change(box, { target: { value: 'A R500 day with good food' } });
+  fireEvent.submit(box.closest('form'));
+}
 
 describe('a failure that can be retried', () => {
   it('shows the message and a Retry button for a Plan, and Retry tries again', async () => {
-    const calls = api({ ...BASE, 'POST /itineraries/generate': [[503, UNAVAILABLE], [200, PLAN]] });
+    const calls = api({ ...BASE, [MESSAGES]: [[200, stream({ type: 'error', ...UNAVAILABLE })], [200, PLAN]] });
     renderAt('/plan');
 
-    fireEvent.click(await screen.findByRole('radio', { name: /moderate/i }));
-    fireEvent.click(screen.getByRole('button', { name: /plan my day/i }));
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain(UNAVAILABLE.message);
-    expect(screen.queryByText(/demo/i)).toBeNull();
+    await askForAPlan();
+    expect(await screen.findByText(UNAVAILABLE.message)).toBeTruthy();
+    expect(screen.queryByText(/demo/i)).toBeNull(); // never a silent Demo Plan instead (ADR 0003)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('heading', { level: 1, name: PLAN.title })).toBeTruthy();
-    expect(calls.filter((c) => c === 'POST /itineraries/generate')).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: /try again/i })[0]);
+    expect(await screen.findByRole('heading', { name: 'Real Bistro' })).toBeTruthy();
+    expect(calls.filter((c) => c === MESSAGES)).toHaveLength(2);
   });
 
   it('shows the message and a Retry button for a Discover search', async () => {
     const message = "Couldn't reach Google Places right now. Please try again.";
     api({
       ...BASE,
-      'GET /hotspots/recommend': [[503, { code: 'places_unavailable', retryable: true, message, detail: message }],
+      'GET /discover': [[503, { code: 'places_unavailable', retryable: true, message, detail: message }],
         [200, [{ google_place_id: 'ChIJreal01', name: 'Real Cafe', types: 'cafe' }]]],
     });
     renderAt('/discover');
@@ -80,16 +91,15 @@ describe('a failure that can be retried', () => {
   });
 
   it('offers Retry when the server cannot be reached at all', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url) => {
-      if (String(url).endsWith('/itineraries/generate')) throw new TypeError('Failed to fetch');
+    vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+      if (String(url).endsWith('/messages')) throw new TypeError('Failed to fetch');
       const path = new URL(url).pathname.replace('/api/v1', '');
-      const [status, body] = BASE[`GET ${path}`] || [404, {}];
+      const [status, body] = BASE[`${init.method || 'GET'} ${path}`] || [404, {}];
       return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     }));
     renderAt('/plan');
-    fireEvent.click(await screen.findByRole('radio', { name: /moderate/i }));
-    fireEvent.click(screen.getByRole('button', { name: /plan my day/i }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/couldn't reach the server/i);
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    await askForAPlan();
+    expect((await screen.findAllByText(/couldn't reach the server/i)).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /try again/i }).length).toBeGreaterThan(0);
   });
 });

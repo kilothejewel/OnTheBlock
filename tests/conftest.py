@@ -93,6 +93,16 @@ def outbound_http(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def fresh_breakers():
+    """Each test starts with every circuit breaker closed (#115)."""
+    from app.services import breaker
+
+    breaker.reset()
+    yield
+    breaker.reset()
+
+
+@pytest.fixture(autouse=True)
 def quota_on_the_test_database(monkeypatch):
     """The free-quota guard counts in the test database, like everything else."""
     from app.services.quota import quota
@@ -140,3 +150,20 @@ def auth_headers(client):
     assert resp.status_code == 201, resp.text
     token = resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def seed_trip(db_session, auth_headers):
+    """Insert a saved Trip straight into the database, as older clients saved them; returns its id."""
+    from app.models.itinerary import Itinerary
+    from app.models.user import User
+
+    def seed(username: str = "tester", **fields) -> int:
+        user = db_session.query(User).filter_by(username=username).one()
+        row = Itinerary(user_id=user.id, **{"title": "A day out", "destination": "Cape Town", "budget": "$$",
+                                            "duration_days": 1, "items": [{"day": 1, "activity": "Explore"}], **fields})
+        db_session.add(row)
+        db_session.commit()
+        return row.id
+
+    return seed

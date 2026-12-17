@@ -52,7 +52,7 @@ function fakeApi(routes) {
 
 const BASE = {
   'GET /cities': [200, CITIES],
-  'GET /hotspots/': [200, []],
+  'GET /me/favourites': [200, []],
   'GET /itineraries/': [200, []],
   'POST /auth/guest': [201, { access_token: GUEST, token_type: 'bearer', is_guest: true }],
   'POST /auth/register': [201, { access_token: ACCOUNT, token_type: 'bearer' }],
@@ -78,13 +78,19 @@ afterEach(() => {
 describe('the chat planner', () => {
   it('plans without an account: a guest session, a new chat, and the Plan streams in with its total', async () => {
     const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, PLAN_STREAM, 'text/event-stream'] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
 
     expect(await screen.findByRole('heading', { name: 'Kirstenbosch' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Kloof Street House' })).toBeTruthy();
     expect(screen.getByText('≈R260–R390 of R1,000 per person')).toBeTruthy();
+    // the UI's total is the API's total (#104), split into places and transport
+    expect(screen.getByText('Places R300')).toBeTruthy();
+    expect(screen.getByText('Transport R90')).toBeTruthy();
+    expect(screen.getByText('R610 left')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'R200–R300' }));
+    expect(screen.getByText("Per person, based on what this kind of place usually costs.")).toBeTruthy();
     expect(screen.getByText(/E-hailing · 18 min · R60–R90/)).toBeTruthy();
     expect(screen.getByText('Happy with this plan, or want to change something?')).toBeTruthy();
     expect(screen.getAllByText('Google Maps').length).toBeGreaterThan(0);
@@ -97,13 +103,48 @@ describe('the chat planner', () => {
     expect(sent.body).toEqual({ content: 'R500 day of beaches and coffee' });
   });
 
+  it('says transport is not confirmed, and the headroom is an upper bound, when prices are missing', async () => {
+    const unpriced = { mode: 'e_hailing', minutes: 21, cost_min: null, cost_max: null };
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, sse([
+      { type: 'brief', brief: { city: 'cape-town', budget_amount: 600, mode: 'day' }, missing: null },
+      { type: 'plan.stop', stop: STOP(1, 'Kirstenbosch', { cost_min: 110, cost_max: 110, travel_to_next: unpriced }) },
+      { type: 'plan.stop', stop: STOP(2, 'La Colombe', { cost_min: null, cost_max: null }) },
+      { type: 'plan.done', plan_version_id: 'pv-1', title: 'A day', total_min: 110, total_max: 110, currency: 'ZAR', notes: [] },
+    ]), 'text/event-stream'] });
+    renderAt('/plan/cape-town');
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    expect(await screen.findByText('Transport not confirmed')).toBeTruthy();
+    expect(screen.getByText('Up to R490 left')).toBeTruthy();
+  });
+
+  it('shows badges in sentence case, and leaves "not confirmed" off a Demo Plan', async () => {
+    const badges = ['not confirmed', 'hours not confirmed', 'price not confirmed'];
+    const stream = (demo) => sse([
+      { type: 'plan.stop', stop: STOP(1, 'Kirstenbosch', { badges }), demo },
+      { type: 'plan.done', plan_version_id: 'pv-1', title: 'A green day', total_min: 0, total_max: 0, currency: 'ZAR', notes: [], demo },
+    ]);
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, stream(false), 'text/event-stream'] });
+    renderAt('/plan/cape-town');
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    expect(await screen.findByText('Not confirmed')).toBeTruthy();
+    expect(screen.getByText('Hours not confirmed')).toBeTruthy();
+    cleanup();
+
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, stream(true), 'text/event-stream'] });
+    renderAt('/plan/cape-town');
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+    expect(await screen.findByText('Demo: sample places, not checked live.')).toBeTruthy();
+    expect(screen.queryByText('Not confirmed')).toBeNull();
+    expect(screen.getByText('Hours not confirmed')).toBeTruthy();
+  });
+
   it('sends chips back as structured messages and picks several interests at once', async () => {
     const ask = sse([{ type: 'message', text: 'What are you into?', chips: [
       { label: 'Nature', payload: { field: 'interests', value: ['nature'] } },
       { label: 'Food', payload: { field: 'interests', value: ['food'] } },
       { label: 'Clubbing', payload: { field: 'interests', value: ['clubbing'] } }] }]);
     const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': ({ calls: c }) => [200, c.filter((x) => x.key.endsWith('/messages')).length === 1 ? ask : sse([]), 'text/event-stream'] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.change(await screen.findByLabelText('Message'), { target: { value: 'hi' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -123,7 +164,7 @@ describe('the chat planner', () => {
         ? [200, sse([{ type: 'error', code: 'server_error', message: 'Something went wrong on our side. Please try again.', retryable: true }]), 'text/event-stream']
         : [200, PLAN_STREAM, 'text/event-stream'];
     } });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     fireEvent.click(await screen.findByRole('button', { name: /try again/i }));
@@ -142,7 +183,7 @@ describe('the chat planner', () => {
         intro: 'A green day in Cape Town', total_min: 0, total_max: 0, notes: [],
         stops: [{ slot_id: 's1', slot_kind: 'activity', day: 1, start_time: '09:00', end_time: '12:00', title: 'Kirstenbosch',
           description: 'Gardens on the mountain.', cost_min: 0, cost_max: 0, cost_basis: 'fee_table', badges: [], google_place_id: 'ChIJk' }] } }] }] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     expect(await screen.findByText('Nature day, R1000')).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Kirstenbosch' })).toBeTruthy();
@@ -152,8 +193,10 @@ describe('the chat planner', () => {
   it('saving as a guest opens the sign-up sheet, then saves with the new account', async () => {
     const calls = fakeApi({ ...BASE, 'POST /chats/chat-1/messages': ({ body }) => (body.action
       ? [200, sse([{ type: 'message', text: 'Saved to History. Ask me anything about these places.', chips: [] }]), 'text/event-stream']
-      : [200, PLAN_STREAM, 'text/event-stream']) });
-    renderAt('/chat/cape-town');
+      : [200, PLAN_STREAM, 'text/event-stream']),
+    'POST /itineraries/': [200, { id: 7, title: 'A green day in Cape Town', destination: 'Cape Town', budget: 'R1,000 pp',
+      duration_days: 1, city: 'cape-town', currency: 'ZAR', items: [], user_id: 1, created_at: '2026-12-03T08:00:00' }] });
+    renderAt('/plan/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Save to History' }));
@@ -168,6 +211,11 @@ describe('the chat planner', () => {
     const save = calls.filter((c) => c.key === 'POST /chats/chat-1/messages').pop();
     expect(save.body).toEqual({ action: { action: 'looks_good' } });
     expect(save.auth).toBe(ACCOUNT);
+    // History gets the server's copy of the Plan, by its id: Stops are never sent (#101)
+    await vi.waitFor(() => expect(calls.some((c) => c.key === 'POST /itineraries/')).toBe(true));
+    const trip = calls.find((c) => c.key === 'POST /itineraries/');
+    expect(trip.body).toEqual({ plan_version_id: 'pv-1' });
+    expect(trip.auth).toBe(ACCOUNT);
   });
 
   it('shows what a change did, and Undo brings the previous Plan back', async () => {
@@ -186,7 +234,7 @@ describe('the chat planner', () => {
       'POST /chats/chat-1/messages': ({ body }) => [200, body.action ? changed : PLAN_STREAM, 'text/event-stream'],
       'POST /chats/chat-1/revert': [201, { id: 'pv-3' }],
       'GET /chats/chat-1': [200, restored] });
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
 
     fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Make it cheaper' }));
@@ -200,9 +248,20 @@ describe('the chat planner', () => {
     expect(screen.queryByText("Swapped Kloof Street House for Mzoli's Place.")).toBeNull();
   });
 
+  it('shows why a message was refused, with no retry, when a limit is reached (#116)', async () => {
+    const text = "You've sent 40 messages today, the daily limit. You can send more after 02:00 tomorrow.";
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [429, { code: 'daily_message_limit', message: text, retryable: false, detail: text }] });
+    renderAt('/plan/cape-town');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'R500 day of beaches and coffee' }));
+
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+  });
+
   it('limits a message to 500 characters', async () => {
     fakeApi(BASE);
-    renderAt('/chat/cape-town');
+    renderAt('/plan/cape-town');
     expect((await screen.findByLabelText('Message')).getAttribute('maxlength')).toBe('500');
   });
 });

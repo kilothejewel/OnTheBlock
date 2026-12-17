@@ -1,23 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Toast, WakingBanner } from '../components/Feedback';
 import AuthSheet from '../components/AuthSheet';
-import { apiFetch } from '../lib/api';
+import { ApiError, apiFetch } from '../lib/api';
+import { SESSION_KEYS, clearStoredSession, expiresWithin, storeSession, storedAccessToken, storedRefreshToken } from '../lib/session';
 import { useServerWaking } from '../lib/useServerWaking';
 import { cityBySlug, rememberCity, storedCity, useCities } from '../lib/cities';
-import { PERIODS } from '../lib/places';
 import { countEngagement, shouldShowSoftPrompt, snoozeSoftPrompt, softPromptSnoozed } from '../lib/accountPrompt';
-import { AccountPromptContext, LibraryContext, PlanningContext, SessionContext, ToastContext, useAccountPrompt, useLibrary, useSession, useToast } from './contexts';
+import { AccountPromptContext, LibraryContext, PlanningContext, SessionContext, ToastContext, useSession, useToast } from './contexts';
 import { useAuthSubmit } from './useAuthSubmit';
+import { favouriteKey, isSameFavourite, withNames } from './favourites';
 
 function ToastProvider({ children }) {
   const waking = useServerWaking();
   const [notification, setNotification] = useState(null);
   const timer = useRef(null);
 
-  const notify = useCallback((message, type = 'success') => {
+  // action: an optional { label, onClick } button, e.g. Undo; such a toast stays a little longer.
+  const notify = useCallback((message, type = 'success', action = null) => {
     clearTimeout(timer.current);
-    setNotification({ message, type });
-    timer.current = setTimeout(() => setNotification(null), 4000);
+    setNotification({ message, type, action });
+    timer.current = setTimeout(() => setNotification(null), action ? 7000 : 4000);
+  }, []);
+  const dismiss = useCallback(() => {
+    clearTimeout(timer.current);
+    setNotification(null);
   }, []);
 
   // A failed request. 401s are handled by the session (it signs out), and
@@ -32,7 +38,7 @@ function ToastProvider({ children }) {
     <ToastContext.Provider value={value}>
       <WakingBanner show={waking} />
       {children}
-      <Toast notification={notification} />
+      <Toast notification={notification} onDismiss={dismiss} />
     </ToastContext.Provider>
   );
 }
@@ -70,39 +76,106 @@ function SessionProvider({ initialSession, children }) {
   const tokenRef = useRef(initialSession.token);
   const guestRef = useRef(guestToken);
 
+  const refreshRef = useRef(storedRefreshToken());
+  const refreshing = useRef(null);
+
   const forgetGuest = useCallback(() => {
     storeGuestToken('');
     guestRef.current = '';
     setGuestToken('');
   }, []);
 
-  const signIn = useCallback((token, username) => {
-    try {
-      localStorage.setItem('otb_token', token);
-      localStorage.setItem('otb_username', username);
-    } catch {
-      // storage unavailable: signed in for this tab only
-    }
+  const signIn = useCallback((token, username, refreshToken = '') => {
+    storeSession({ token, username, refreshToken });
     forgetGuest(); // the API claimed the guest when it was sent with the sign-up
     tokenRef.current = token;
+    refreshRef.current = refreshToken;
     setSession({ token, username });
   }, [forgetGuest]);
 
-  const signOut = useCallback(() => {
-    try {
-      localStorage.removeItem('otb_token');
-      localStorage.removeItem('otb_username');
-    } catch {
-      // nothing stored
-    }
+  // Signing out here signs the refresh family out on the server too (#50);
+  // `everywhere` is false when another tab already did it.
+  const signOut = useCallback((everywhere = true) => {
+    const spent = refreshRef.current;
+    if (everywhere && spent) apiFetch('/auth/logout', { method: 'POST', body: { refresh_token: spent } }).catch(() => {});
+    clearStoredSession();
     forgetGuest();
     tokenRef.current = '';
+    refreshRef.current = '';
     setSession({ token: '', username: '' });
   }, [forgetGuest]);
 
+  const expired = useCallback(() => {
+    signOut(false);
+    notify('Your session has expired. Please sign in again.', 'warning');
+  }, [signOut, notify]);
+
+  // A new access token from the refresh token (#50). One refresh at a time per
+  // tab; if another tab already refreshed, its stored pair is used instead.
+  // Only a 401 from /auth/refresh signs out: a network error or a sleeping
+  // server keeps the session.
+  const refresh = useCallback(() => {
+    if (refreshing.current) return refreshing.current;
+    refreshing.current = (async () => {
+      const stored = storedAccessToken();
+      if (stored && stored !== tokenRef.current && !expiresWithin(stored, 30)) {
+        refreshRef.current = storedRefreshToken();
+        tokenRef.current = stored;
+        setSession((s) => ({ ...s, token: stored }));
+        return stored;
+      }
+      if (!refreshRef.current) {
+        expired();
+        throw new ApiError('Your session has expired. Please sign in again.', 401);
+      }
+      try {
+        const pair = await apiFetch('/auth/refresh', { method: 'POST', body: { refresh_token: refreshRef.current } });
+        storeSession({ token: pair.access_token, refreshToken: pair.refresh_token });
+        tokenRef.current = pair.access_token;
+        refreshRef.current = pair.refresh_token;
+        setSession((s) => ({ ...s, token: pair.access_token }));
+        return pair.access_token;
+      } catch (err) {
+        if (err.status === 401) expired();
+        throw err;
+      }
+    })().finally(() => { refreshing.current = null; });
+    return refreshing.current;
+  }, [expired]);
+
+  // The account token, refreshed first when it's about to run out; a refresh
+  // that can't reach the server leaves the old one to try.
+  const freshToken = useCallback(async () => {
+    const token = tokenRef.current;
+    if (!token || !refreshRef.current || !expiresWithin(token, 60)) return token;
+    try {
+      return await refresh();
+    } catch (err) {
+      if (err.status === 401) throw err;
+      return tokenRef.current;
+    }
+  }, [refresh]);
+
+  // Another tab signed in, refreshed or signed out: follow it.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== SESSION_KEYS.TOKEN && e.key !== SESSION_KEYS.REFRESH) return;
+      const stored = storedAccessToken();
+      if (!stored && tokenRef.current) {
+        signOut(false);
+      } else if (stored && stored !== tokenRef.current) {
+        tokenRef.current = stored;
+        refreshRef.current = storedRefreshToken();
+        setSession({ token: stored, username: localStorage.getItem(SESSION_KEYS.USERNAME) || '' });
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [signOut]);
+
   // One guest session per visitor; concurrent callers share the same request.
   const ensureGuest = useCallback(async () => {
-    if (tokenRef.current) return tokenRef.current;
+    if (tokenRef.current) return freshToken();
     if (guestRef.current) return guestRef.current;
     if (!guestRequest.current) {
       guestRequest.current = apiFetch('/auth/guest', { method: 'POST', body: {} })
@@ -115,26 +188,30 @@ function SessionProvider({ initialSession, children }) {
         .finally(() => { guestRequest.current = null; });
     }
     return guestRequest.current;
-  }, []);
+  }, [freshToken]);
 
   // A request with the account token, or the guest token when there's no account.
-  // A 401 on an account token means it expired, so sign out; on a guest token
-  // (not "account_required", which asks for an account) the guest is gone.
+  // A 401 on an account token: refresh once and try again (#50), signing out
+  // only when the refresh is refused. On a guest token (not "account_required",
+  // which asks for an account) the guest is gone.
   const send = useCallback(async (path, options, bearer) => {
+    const account = Boolean(bearer) && bearer === tokenRef.current;
+    const token = account ? await freshToken() : bearer;
     try {
-      return await apiFetch(path, { ...options, token: bearer });
+      return await apiFetch(path, { ...options, token });
     } catch (err) {
-      if (err.status === 401 && err.code !== 'account_required') {
-        if (bearer && bearer === tokenRef.current) {
-          signOut();
-          notify('Your session has expired. Please sign in again.', 'warning');
-        } else if (bearer) {
-          forgetGuest();
+      if (err.status !== 401 || err.code === 'account_required') throw err;
+      if (account) {
+        if (!refreshRef.current) {
+          expired();
+          throw err;
         }
+        return apiFetch(path, { ...options, token: await refresh() });
       }
+      if (bearer) forgetGuest();
       throw err;
     }
-  }, [signOut, forgetGuest, notify]);
+  }, [freshToken, refresh, expired, forgetGuest]);
 
   const api = useCallback((path, options = {}) => send(path, options, tokenRef.current || guestRef.current), [send]);
   const actorApi = useCallback(async (path, options = {}) => send(path, options, await ensureGuest()), [send, ensureGuest]);
@@ -191,7 +268,7 @@ function AccountPromptProvider({ children }) {
     pending.current = null;
     setSheet(null);
     auth.setForm((f) => ({ ...f, password: '' }));
-    signIn(result.jwt, result.name);
+    signIn(result.jwt, result.name, result.refresh);
     notify(mode === 'register' ? `Welcome to On the Block, ${result.name}!` : `Welcome back, ${result.name}!`, 'success');
     if (action) {
       // After the new token is in place: the action's request uses the account.
@@ -235,50 +312,79 @@ function AccountPromptProvider({ children }) {
 }
 
 function LibraryProvider({ children }) {
-  const { token, api } = useSession();
+  const { token, username, api } = useSession();
   const { notify, reportError } = useToast();
   const [savedHotspots, setSavedHotspots] = useState([]);
   const [savedItineraries, setSavedItineraries] = useState([]);
-  // The token the lists were loaded for; they're current when it matches.
+  // Who the lists were loaded for: an account, not a token, which a refresh
+  // replaces every 15 minutes (#50) without anything to reload.
+  const account = token ? `account:${username}` : '';
   const [loadedFor, setLoadedFor] = useState(null);
 
   useEffect(() => {
-    if (!token) return undefined;
+    if (!account) return undefined;
     let cancelled = false;
-    Promise.all([apiFetch('/hotspots/', { token }), apiFetch('/itineraries/', { token })])
-      .then(([hotspots, itineraries]) => {
+    Promise.all([api('/me/favourites').then((favs) => withNames(favs, api)), api('/itineraries/')])
+      .then(([favourites, itineraries]) => {
         if (cancelled) return;
-        setSavedHotspots(hotspots);
+        setSavedHotspots(favourites);
         setSavedItineraries(itineraries);
-        setLoadedFor(token);
+        setLoadedFor(account);
       })
       .catch((err) => {
         if (cancelled) return;
-        // A 401 here is handled by the next signed-in request.
+        // A refused session has already signed out.
         if (err.status !== 401) notify("Couldn't load your saved trips and places.", 'warning');
-        setLoadedFor(token);
+        setLoadedFor(account);
       });
     return () => { cancelled = true; };
-  }, [token, notify]);
+  }, [account, api, notify]);
 
+  // Favorites (#30) are keyed on our catalogue place, else the Google or Demo place ID.
+  const addFavourite = useCallback(async (place, keep = {}) => {
+    let added = await api('/me/favourites', { method: 'POST', body: { place_id: place.place_id ?? null, google_place_id: place.google_place_id ?? null } });
+    if (keep.note || keep.visited) {
+      added = await api(`/me/favourites/${encodeURIComponent(favouriteKey(added))}`, { method: 'PATCH', body: { note: keep.note ?? null, visited: Boolean(keep.visited) } });
+    }
+    // Keep a name we filled in from the details endpoint (an unmatched place has none of its own).
+    const shown = { ...added, name: added.name || place.name, address: added.address || place.address };
+    setSavedHotspots((prev) => [shown, ...prev.filter((h) => h.id !== shown.id)]);
+    return shown;
+  }, [api]);
+
+  // Removing asks nothing; the toast offers Undo, which brings back the note and Been here too (#175).
   const toggleSaveHotspot = useCallback(async (place) => {
-    const isSaved = savedHotspots.some((h) => h.google_place_id === place.google_place_id);
+    const saved = savedHotspots.find((h) => isSameFavourite(h, place));
     try {
-      if (isSaved) {
-        await api(`/hotspots/${encodeURIComponent(place.google_place_id)}`, { method: 'DELETE' });
-        setSavedHotspots((prev) => prev.filter((h) => h.google_place_id !== place.google_place_id));
-        notify('Removed from Favorites.', 'info');
+      if (saved) {
+        await api(`/me/favourites/${encodeURIComponent(favouriteKey(saved))}`, { method: 'DELETE' });
+        setSavedHotspots((prev) => prev.filter((h) => h !== saved));
+        const undo = () => addFavourite(saved, saved).catch((err) => reportError(err, "Couldn't put that place back."));
+        notify(`Removed ${saved.name || 'that place'} from Favorites.`, 'info', { label: 'Undo', onClick: undo });
       } else {
-        const saved = await api('/hotspots/', { method: 'POST', body: place });
-        setSavedHotspots((prev) => [...prev, saved]);
+        await addFavourite(place);
         notify(`Added ${place.name} to Favorites.`);
       }
     } catch (err) {
-      reportError(err, isSaved ? "Couldn't remove that place." : "Couldn't save that place.");
+      reportError(err, saved ? "Couldn't remove that place." : "Couldn't save that place.");
     }
-  }, [api, notify, reportError, savedHotspots]);
+  }, [api, notify, reportError, savedHotspots, addFavourite]);
 
-  const addTrip = useCallback((trip) => setSavedItineraries((prev) => [trip, ...prev]), []);
+  // A private note or Been here; shown straight away, put back if the save fails.
+  const updateFavourite = useCallback(async (fav, changes) => {
+    setSavedHotspots((prev) => prev.map((h) => (h.id === fav.id ? { ...h, ...changes } : h)));
+    try {
+      const updated = await api(`/me/favourites/${encodeURIComponent(favouriteKey(fav))}`, { method: 'PATCH', body: changes });
+      setSavedHotspots((prev) => prev.map((h) => (h.id === fav.id ? { ...h, note: updated.note, visited: updated.visited } : h)));
+      return true;
+    } catch (err) {
+      setSavedHotspots((prev) => prev.map((h) => (h.id === fav.id ? { ...h, note: fav.note, visited: fav.visited } : h)));
+      reportError(err, "Couldn't save that change.");
+      return false;
+    }
+  }, [api, reportError]);
+
+  const addTrip = useCallback((trip) => setSavedItineraries((prev) => [trip, ...prev.filter((t) => t.id !== trip.id)]), []);
 
   const deleteTrip = useCallback(async (id) => {
     try {
@@ -297,19 +403,20 @@ function LibraryProvider({ children }) {
     // Nothing is shown from a previous session once signed out.
     savedHotspots: signedIn ? savedHotspots : [],
     savedItineraries: signedIn ? savedItineraries : [],
-    loaded: signedIn && loadedFor === token,
+    loaded: signedIn && loadedFor === account,
     toggleSaveHotspot,
+    updateFavourite,
     addTrip,
     deleteTrip,
-  }), [signedIn, savedHotspots, savedItineraries, loadedFor, token, toggleSaveHotspot, addTrip, deleteTrip]);
+  }), [signedIn, savedHotspots, savedItineraries, loadedFor, account, toggleSaveHotspot, updateFavourite, addTrip, deleteTrip]);
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }
 
+// The city the whole app is in, and Discover's search. Plans are made in the
+// chat (chat/, #103); the old form planner is gone (#118).
 function PlanningProvider({ children }) {
-  const { token, api, actorApi } = useSession();
-  const { requireAccount } = useAccountPrompt();
-  const { addTrip } = useLibrary();
-  const { notify, reportError } = useToast();
+  const { token, actorApi } = useSession();
+  const { reportError } = useToast();
 
   // One city for the whole app. A remembered city that's no longer listed
   // (hidden, or removed) falls back to the first one, South Africa first.
@@ -320,25 +427,14 @@ function PlanningProvider({ children }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [places, setPlaces] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
-  // A failed search or Plan the user can retry: { message }, shown with a Retry button.
+  // A failed search the user can retry: { message }, shown with a Retry button.
   const [searchError, setSearchError] = useState(null);
-  const [planError, setPlanError] = useState(null);
-  // Plan form and the unsaved Plan
-  const [budget, setBudget] = useState(''); // nothing pre-picked: the user chooses
-  const [duration, setDuration] = useState(1);
-  const [preferences, setPreferences] = useState('');
-  const [previewItinerary, setPreviewItinerary] = useState(null);
-  const [generating, setGenerating] = useState(false);
-  const [savingTrip, setSavingTrip] = useState(false);
 
-  // Results and the unsaved Plan belong to the session they were made in.
+  // Results belong to the session they were found in.
   const [madeFor, setMadeFor] = useState(token);
   if (madeFor !== token) {
     setMadeFor(token);
-    if (!token) {
-      setPlaces([]);
-      setPreviewItinerary(null);
-    }
+    if (!token) setPlaces([]);
   }
 
   // Switching city clears results from the old one.
@@ -357,99 +453,20 @@ function PlanningProvider({ children }) {
     setSearchLoading(true);
     setSearchError(null);
     try {
-      setPlaces(await api(`/hotspots/recommend?query=${encodeURIComponent(q)}&city=${city}`));
+      // Our own places catalogue (#128): no Google call, so guests can search too.
+      setPlaces(await actorApi(`/discover?q=${encodeURIComponent(q)}&city=${city}`));
     } catch (err) {
       if (err.retryable) setSearchError({ message: err.message || "Couldn't load places. Please try again." });
       else reportError(err, "Couldn't load places. Please try again.");
     } finally {
       setSearchLoading(false);
     }
-  }, [api, city, reportError, searchQuery]);
-
-  const generate = useCallback(async () => {
-    const attempt = async () => {
-      setGenerating(true);
-      setPreviewItinerary(null);
-      setPlanError(null);
-      window.scrollTo({ top: 0 });
-      try {
-        // Guests can plan (#125): without an account this starts a guest session.
-        /** @type {import('../lib/api').GeneratedPlan} */
-        const itinerary = await actorApi('/itineraries/generate', {
-          method: 'POST',
-          body: { city, budget, duration_days: Number(duration), preferences },
-        });
-        setPreviewItinerary(itinerary);
-      } catch (err) {
-        if (err.code === 'account_required') {
-          // A guest's 2nd Plan today: ask for an account, then plan without another tap.
-          requireAccount(attempt, 'Create a free account for more Plans today.')();
-        } else if (err.retryable) {
-          setPlanError({ message: err.message || "Couldn't plan that day. Please try again." });
-        } else {
-          reportError(err, "Couldn't plan that day. Please try again.");
-        }
-      } finally {
-        setGenerating(false);
-      }
-    };
-    await attempt();
-  }, [actorApi, budget, city, duration, preferences, reportError, requireAccount]);
-
-  // Add one of the user's Saved places to the unsaved Plan.
-  const addStop = useCallback((place, day, periodId) => {
-    const period = PERIODS.find((p) => p.id === periodId) || PERIODS[1];
-    setPreviewItinerary((prev) => prev && {
-      ...prev,
-      items: [
-        ...prev.items,
-        {
-          day,
-          time: period.time,
-          activity: 'Favorite spot',
-          location: place.name,
-          address: place.address,
-          google_place_id: place.google_place_id,
-          latitude: place.latitude,
-          longitude: place.longitude,
-          price_level: place.price_level,
-          verified: true,
-          description: place.types ? `One of your Favorites (${place.types.replace(/_/g, ' ')}).` : 'One of your Favorites.',
-        },
-      ],
-    });
-    notify(`Added ${place.name} to Day ${day}.`);
-  }, [notify]);
-
-  // Saves the unsaved Plan to Trips; resolves to the saved Trip, or null.
-  const savePlan = useCallback(async () => {
-    if (!previewItinerary || savingTrip) return null;
-    setSavingTrip(true);
-    try {
-      /** @type {import('../lib/api').SavedPlan} */
-      const saved = await api('/itineraries/', { method: 'POST', body: previewItinerary });
-      addTrip(saved);
-      setPreviewItinerary(null);
-      notify('Saved to History.');
-      return saved;
-    } catch (err) {
-      reportError(err, "Couldn't save this plan. Please try again.");
-      return null;
-    } finally {
-      setSavingTrip(false);
-    }
-  }, [addTrip, api, notify, previewItinerary, reportError, savingTrip]);
+  }, [actorApi, city, reportError, searchQuery]);
 
   const value = useMemo(() => ({
     city, changeCity,
     searchQuery, setSearchQuery, places, searchLoading, search, searchError,
-    budget, setBudget, duration, setDuration, preferences, setPreferences,
-    previewItinerary, clearPreview: () => setPreviewItinerary(null),
-    generating, generate, addStop, savingTrip, savePlan, planError,
-  }), [
-    city, changeCity, searchQuery, places, searchLoading, search, searchError, budget, duration, preferences,
-    previewItinerary, generating, generate, addStop, savingTrip, savePlan, planError,
-  ]);
+  }), [city, changeCity, searchQuery, places, searchLoading, search, searchError]);
   return <PlanningContext.Provider value={value}>{children}</PlanningContext.Provider>;
 }
 

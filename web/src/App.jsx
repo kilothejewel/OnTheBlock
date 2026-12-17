@@ -3,17 +3,26 @@ import { loadStoredSession } from './lib/session';
 import { AppProviders } from './state/providers';
 import AuthPage from './pages/AuthPage';
 import Layout, { RequireAuth } from './pages/Layout';
-import { DiscoverPage, NotFoundPage, PlanPage, SavedPage, TripPage, TripsPage } from './pages/Pages';
+import { DiscoverPage, NotFoundPage, SavedPage, TripPage } from './pages/Pages';
+import { ChatHistoryPage, HistoryPage } from './pages/HistoryPage';
 import ChatPage from './chat/ChatPage';
+import DeleteAccountPage from './pages/DeleteAccountPage';
+import AdminPage from './pages/AdminPage';
 
 // Every screen has a URL. / opens on the planner, and Discover and the planner
 // are open to everyone (no login wall, #126); the account screens (History,
 // Favorites) offer a free account to visitors without one.
-// The old /trips and /saved addresses redirect, so saved links keep working.
+// The old /trips, /saved and /chat addresses redirect, so saved links keep working.
 // Each screen's state lives in state/providers.jsx, not here.
 function OldTripLink() {
   const { id } = useParams();
   return <Navigate to={`/history/${id}`} replace />;
+}
+
+// The chat planner lived at /chat until it became the Plan tab (#118).
+function OldChatLink() {
+  const { city } = useParams();
+  return <Navigate to={city ? `/plan/${city}` : '/plan'} replace />;
 }
 
 export function AppRoutes() {
@@ -24,13 +33,19 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/plan" replace />} />
         <Route path="discover" element={<DiscoverPage />} />
-        <Route path="plan" element={<PlanPage />} />
-        <Route path="plan/:city" element={<PlanPage />} />
-        {/* The chat planner (#103). It moves to /plan once the places catalogue is loaded (#119), and the form retires (#118). */}
-        <Route path="chat" element={<ChatPage />} />
-        <Route path="chat/:city" element={<ChatPage />} />
+        <Route path="account/delete" element={<DeleteAccountPage />} />
+        {/* Staff only (#177); everyone else gets the not-found page. The server checks every /admin route. */}
+        <Route path="admin" element={<AdminPage />} />
+        <Route path="admin/:section" element={<AdminPage />} />
+        {/* The chat planner is the Plan tab (#103, #118); each city keeps its own chat. */}
+        <Route path="plan" element={<ChatPage />} />
+        <Route path="plan/:city" element={<ChatPage />} />
+        <Route path="chat" element={<OldChatLink />} />
+        <Route path="chat/:city" element={<OldChatLink />} />
+        {/* History lists guests' chats too (#174); a saved Plan (/history/:id) is an account's. */}
+        <Route path="history" element={<HistoryPage />} />
+        <Route path="history/chat/:chatId" element={<ChatHistoryPage />} />
         <Route element={<RequireAuth />}>
-          <Route path="history" element={<TripsPage />} />
           <Route path="history/:id" element={<TripPage />} />
           <Route path="favorites" element={<SavedPage />} />
         </Route>

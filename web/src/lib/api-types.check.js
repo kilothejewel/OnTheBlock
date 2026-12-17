@@ -1,7 +1,7 @@
 // Compile-time checks that the generated types match what the web relies on.
 // Never imported at runtime; `npm run check:api` type-checks this file.
 
-/** @type {import('./api').Stop} */
+/** @type {import('./api').SavedStop} */
 export const stop = {
   day: 1,
   time: '09:00 AM',
@@ -12,13 +12,8 @@ export const stop = {
 };
 
 /** @type {import('./api').PlanToSave} */
-export const plan = {
-  title: 'A day out in Cape Town',
-  destination: 'Cape Town',
-  budget: '$$',
-  items: [stop],
-};
+export const plan = { plan_version_id: '0b6c7c55-1c1e-4c0f-9a51-6a1d3d0c5e2a', title: 'Sunday with Gran' };
 
-/** @type {import('./api').PlanToSave['budget']} */
-// @ts-expect-error: a budget outside $, $$ and $$$ must not type-check
-export const badBudget = 'lots';
+/** @type {import('./api').PlanToSave} */
+// @ts-expect-error: Stops are never sent when saving (#101)
+export const planWithStops = { plan_version_id: 'x', items: [stop] };

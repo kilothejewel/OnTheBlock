@@ -212,7 +212,7 @@ describe('in the app', () => {
 
   it('"Request this city" posts what was typed to /city-requests', async () => {
     resetCities();
-    const calls = fakeApi({ 'GET /cities': [200, CITIES], 'GET /hotspots/': [200, []], 'GET /itineraries/': [200, []], 'POST /city-requests': [201, { id: 1, text: 'Hermanus', created_at: '2026-11-16T20:00:00' }] });
+    const calls = fakeApi({ 'GET /cities': [200, CITIES], 'GET /me/favourites': [200, []], 'GET /itineraries/': [200, []], 'POST /city-requests': [201, { id: 1, text: 'Hermanus', created_at: '2026-11-16T20:00:00' }] });
     renderApp('/plan');
     const input = await cityBox();
     type(input, 'Hermanus');

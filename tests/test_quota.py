@@ -166,7 +166,6 @@ def test_the_default_limits_stay_under_each_free_allowance(engine):
     assert limits["google.details_enterprise"] == {"day": 30, "month": 950}
     assert limits["google.details_pro"] == {"day": 160, "month": 4750}
     assert limits["google.photos"] == {"day": 30, "month": 950}
-    assert limits["google.text_search_enterprise"] == {"day": 30, "month": 900}
     assert limits["google.text_ids"] == {"day": 1000}
     assert settings.QUOTA_POOL_CAPS["eval"]["google.details_enterprise"] == 200
     assert settings.QUOTA_POOL_CAPS["guests"]["google.details_enterprise"] == 150

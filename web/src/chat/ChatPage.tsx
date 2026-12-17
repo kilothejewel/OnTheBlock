@@ -1,15 +1,15 @@
 // The chat planner page (#103): chat on one side, the live Plan on the other.
 // On a phone the chat comes first and the Plan is a bottom sheet that opens when it's ready.
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
 import {
   Car, CarTaxiFront, ChevronDown, ChevronUp, ExternalLink, Footprints, Globe, MapPin, MessageCircleQuestion, Phone, RotateCcw,
   Send, Sparkles, TriangleAlert,
 } from 'lucide-react';
 import GoogleAttribution from '../components/GoogleAttribution';
 import { cityBySlug, useCities } from '../lib/cities';
-import { useAccountPrompt, usePlanning, useSession } from '../state/contexts';
-import { money, overBudget, range, total, totalLine } from './money';
+import { useAccountPrompt, useLibrary, usePlanning, useSession } from '../state/contexts';
+import { basisLabel, breakdown, closeToBudget, money, overBudget, range, total, totalLine } from './money';
 import type { Chip, Leg, Stop } from './types';
 import { type Action, type Line, type Source, chipMessage, useChat } from './useChat';
 
@@ -182,7 +182,14 @@ function LegRow({ leg, currency }: { leg: Leg; currency: string }) {
   );
 }
 
-function StopCard({ stop, currency }: { stop: Stop; currency: string }) {
+// "not confirmed" says nothing new on a Demo Plan: the panel already says it isn't checked live.
+const HIDDEN_BADGES = { live: ['price not confirmed'], demo: ['price not confirmed', 'not confirmed'] };
+
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function StopCard({ stop, currency, demo = false }: { stop: Stop; currency: string; demo?: boolean }) {
   const [showBasis, setShowBasis] = useState(false);
   const cost = range(stop.cost_min, stop.cost_max, currency);
   return (
@@ -198,14 +205,15 @@ function StopCard({ stop, currency }: { stop: Stop; currency: string }) {
             {cost ?? 'Price not confirmed'}
           </button>
           {stop.rating != null && <span className="stop__rating">★ {stop.rating.toFixed(1)}</span>}
-          {stop.badges?.filter((b) => b !== 'price not confirmed').map((b) => <span key={b} className="tag">{b}</span>)}
+          {stop.badges?.filter((b) => !HIDDEN_BADGES[demo ? 'demo' : 'live'].includes(b))
+            .map((b) => <span key={b} className="tag tag--sentence">{sentence(b)}</span>)}
           {stop.maps_url && (
             <a className="stop__maps" href={stop.maps_url} target="_blank" rel="noreferrer">
               Open in Google Maps <ExternalLink size={12} aria-hidden="true" />
             </a>
           )}
         </div>
-        {showBasis && <p className="stop__basis">Estimate per person, from: {stop.cost_basis.replaceAll('_', ' ')}</p>}
+        {showBasis && <p className="stop__basis">Per person, based on {basisLabel(stop.cost_basis)}.</p>}
         {stop.sources?.map((s) => (
           <p key={s.url} className="stop__source">Source: <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> ({s.licence})</p>
         ))}
@@ -220,9 +228,15 @@ export default function ChatPage() {
   const cities = useCities();
   const citySlug = cityParam || planning.city;
   const city = cityBySlug(cities, citySlug);
-  const { ensureGuest, signedIn } = useSession();
+  const { ensureGuest, signedIn, api } = useSession();
+  const { addTrip } = useLibrary();
   const { requireAccount, noteEngagement } = useAccountPrompt();
-  const [text, setText] = useState('');
+  // "Add to a plan" from Favorites (#175) opens here with the place in the box, ready to send.
+  const [searchParams] = useSearchParams();
+  const [text, setText] = useState(() => {
+    const add = searchParams.get('add')?.trim().slice(0, 80);
+    return add ? `Include ${add} in my plan` : '';
+  });
   const [sheetOpen, setSheetOpen] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -245,11 +259,20 @@ export default function ChatPage() {
   useEffect(() => {
     if (chat.plan && !chat.plan.restored) setSheetOpen(true);
   }, [chat.plan]);
+  // A guest's Plans for today are used up: offer an account, then ask again
+  // without another tap (#126). Each refusal opens the sheet once.
+  const askedFor = useRef<unknown>(null);
+  const { error: chatError, retry } = chat;
+  useEffect(() => {
+    if (chatError?.code !== 'account_required' || askedFor.current === chatError) return;
+    askedFor.current = chatError;
+    requireAccount(retry, 'Create a free account for more Plans today.')();
+  }, [chatError, retry, requireAccount]);
   useEffect(() => {
     bottom.current?.scrollIntoView?.({ block: 'end' });
   }, [chat.lines, chat.status]);
 
-  if (cityParam && cities.length > 0 && !city) return <Navigate to="/chat" replace />;
+  if (cityParam && cities.length > 0 && !city) return <Navigate to="/plan" replace />;
 
   const sendText = (e?: FormEvent) => {
     e?.preventDefault();
@@ -263,7 +286,18 @@ export default function ChatPage() {
     noteEngagement();
     void chat.send(chipMessage(chip), chip.label);
   };
-  const confirm = () => void chat.send({ action: { action: 'looks_good' } }, 'Looks good');
+  // Runs for an account only (a guest signs up first). The server saved the Plan on "looks good";
+  // asking again by its id is idempotent and gives History its copy (#101).
+  const confirm = async () => {
+    const planVersionId = chat.plan?.plan_version_id;
+    await chat.send({ action: { action: 'looks_good' } }, 'Looks good');
+    if (!planVersionId) return;
+    try {
+      addTrip(await api('/itineraries/', { method: 'POST', body: { plan_version_id: planVersionId } }));
+    } catch {
+      // The chat already said whether it saved; History reloads its list on the next visit.
+    }
+  };
 
   const confirmed = chat.lines.some((l) => l.role === 'user' && l.text.toLowerCase() === 'looks good') && chat.chips.length === 0;
 
@@ -343,17 +377,19 @@ export default function ChatPage() {
             <p className={`plan-panel__total ${overBudget(sum, budget) ? 'plan-panel__total--over' : ''}`}>
               {totalLine(sum, currency, budget)}{sum.max > 0 ? ' per person' : ''}
             </p>
+            {sum.max > 0 && <BudgetBar stops={chat.stops} budget={budget} currency={currency} />}
+            {closeToBudget(sum, budget, currency) && <p className="plan-panel__note">{closeToBudget(sum, budget, currency)}</p>}
             {chat.demo && <p className="chat-note">Demo: sample places, not checked live.</p>}
             <ol className="timeline">
               {chat.stops.map((stop) => (
-                <StopAndLeg key={`${stop.index}-${stop.name}`} stop={stop} currency={currency} />
+                <StopAndLeg key={`${stop.index}-${stop.name}`} stop={stop} currency={currency} demo={chat.demo} />
               ))}
             </ol>
             {chat.plan?.notes?.map((n) => <p key={n} className="plan-panel__note">{n}</p>)}
             {chat.stops.length > 0 && !chat.demo && <GoogleAttribution className="plan-panel__attribution" />}
             {chat.plan && !confirmed && (
               <button type="button" className="btn btn--primary plan-panel__save" disabled={chat.busy}
-                onClick={signedIn ? confirm : requireAccount(confirm, 'Create a free account to save this plan to History.')}>
+                onClick={signedIn ? () => void confirm() : requireAccount(() => void confirm(), 'Create a free account to save this plan to History.')}>
                 Save to History
               </button>
             )}
@@ -364,10 +400,39 @@ export default function ChatPage() {
   );
 }
 
-function StopAndLeg({ stop, currency }: { stop: Stop; currency: string }) {
+function BudgetBar({ stops, budget, currency }: { stops: Stop[]; budget: number | null; currency: string }) {
+  const parts = breakdown(stops, budget);
+  const legs = stops.flatMap((s) => (s.travel_to_next ? [s.travel_to_next] : []));
+  const unpricedLegs = legs.some((l) => l.cost_min == null || l.cost_max == null);
+  const unpriced = unpricedLegs || stops.some((s) => s.cost_min == null || s.cost_max == null);
+  const whole = Math.max(parts.stops + parts.transport + parts.left, 1);
+  const width = (n: number) => `${(n / whole) * 100}%`;
+  const words: Array<[string, string]> = [
+    ['stops', `Places ${money(parts.stops, currency)}`],
+    ['transport', parts.transport === 0 && unpricedLegs ? 'Transport not confirmed' : `Transport ${money(parts.transport, currency)}`],
+    ...(parts.over > 0 ? [['over', `${money(parts.over, currency)} over`] as [string, string]]
+      : budget ? [['left', `${unpriced ? 'Up to ' : ''}${money(parts.left, currency)} left`] as [string, string]] : []),
+  ];
+  return (
+    <div className="budget">
+      <div className="budget__bar" aria-hidden="true">
+        <span className="budget__part budget__part--stops" style={{ width: width(parts.stops) }} />
+        <span className="budget__part budget__part--transport" style={{ width: width(parts.transport) }} />
+        {parts.left > 0 && <span className="budget__part budget__part--left" style={{ width: width(parts.left) }} />}
+      </div>
+      <p className="budget__legend">
+        {words.map(([kind, text]) => (
+          <span key={kind} className={`budget__key budget__key--${kind}`}>{text}</span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+function StopAndLeg({ stop, currency, demo }: { stop: Stop; currency: string; demo?: boolean }) {
   return (
     <>
-      <StopCard stop={stop} currency={currency} />
+      <StopCard stop={stop} currency={currency} demo={demo} />
       {stop.travel_to_next && <LegRow leg={stop.travel_to_next} currency={currency} />}
     </>
   );

@@ -36,13 +36,15 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
+ACCESS_TOKEN_TYPE = "access"
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create a signed JWT access token from the given claims."""
+    """Create a signed JWT access token from the given claims (15 minutes for an account, #50)."""
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (
-        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    )
-    to_encode.update({"exp": expire})
+    now = datetime.now(timezone.utc)
+    expire = now + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
+    to_encode.update({"exp": expire, "iat": now})
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
@@ -101,6 +103,9 @@ def resolve_token(token: str, db: Session) -> Optional[User]:
     user = db.query(User).filter(User.id == int(claims["sub"])).first()
     if user is None:
         return None
+    # An account's token says type "access"; one minted before #50 says nothing and runs out within 24 h.
+    if claims.get("type") not in (None, ACCESS_TOKEN_TYPE):
+        return None
     is_guest_token = claims.get("typ") == GUEST_TOKEN_TYPE
     if is_guest_token != bool(user.is_guest):
         return None
@@ -132,6 +137,45 @@ async def require_account(actor: User = Depends(get_actor)) -> User:
     if actor.is_guest:
         raise AccountRequired()
     return actor
+
+
+# Who may use /admin (#176), lowest first: each role can do what the ones before it can.
+ROLES = ("user", "moderator", "admin")
+
+
+def effective_role(user: Optional[User]) -> str:
+    """
+    The user's role. Guests are always "user". An account whose email is in
+    OTB_ADMIN_EMAILS is an admin even before a role is granted, so the
+    first admin can sign in and grant the others.
+    """
+    if user is None or user.is_guest:
+        return "user"
+    admins = {email.strip().lower() for email in settings.ADMIN_EMAILS if email.strip()}
+    if user.email and user.email.lower() in admins:
+        return "admin"
+    return user.role if user.role in ROLES else "user"
+
+
+def require_role(minimum: str):
+    """
+    A dependency for admin routes (#176): the actor must have `minimum` or a
+    higher role. Users and guests get 403; no token at all gets 401.
+    """
+    if minimum not in ROLES:
+        raise ValueError(f"unknown role {minimum!r}")
+
+    async def check(actor: User = Depends(get_actor)) -> User:
+        if ROLES.index(effective_role(actor)) < ROLES.index(minimum):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed")
+        return actor
+
+    check.__name__ = f"require_{minimum}"
+    return check
+
+
+require_moderator = require_role("moderator")
+require_admin = require_role("admin")
 
 
 async def optional_actor(

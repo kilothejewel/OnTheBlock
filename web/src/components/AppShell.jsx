@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Compass, Sparkles, History, Heart, LogIn, LogOut } from 'lucide-react';
+import { Link } from 'react-router';
+import { Compass, Sparkles, History, Heart, LogIn, LogOut, Trash2 } from 'lucide-react';
 import Logo from './Logo';
 import CityPicker from './CityPicker';
 
@@ -11,7 +12,7 @@ const TABS = [
   { id: 'favorites', path: '/favorites', label: 'Favorites', Icon: Heart },
 ];
 
-function AccountMenu({ username, onLogout }) {
+function AccountMenu({ username, onLogout, onDeleteAccount }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -47,6 +48,9 @@ function AccountMenu({ username, onLogout }) {
           </div>
           <button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); onLogout(); }}>
             <LogOut size={18} aria-hidden="true" /> Log out
+          </button>
+          <button type="button" role="menuitem" className="menu__item menu__item--danger" onClick={() => { setOpen(false); onDeleteAccount(); }}>
+            <Trash2 size={18} aria-hidden="true" /> Delete account
           </button>
         </div>
       )}
@@ -94,7 +98,7 @@ export function TopBar({ activeTab, onNavigate, savedCount, username, onLogout, 
           ))}
         </nav>
         {username ? (
-          <AccountMenu username={username} onLogout={onLogout} />
+          <AccountMenu username={username} onLogout={onLogout} onDeleteAccount={() => onNavigate('/account/delete')} />
         ) : (
           <button type="button" className="btn btn--primary" onClick={onLogin}>
             <LogIn size={18} aria-hidden="true" /> Sign in
@@ -142,6 +146,7 @@ export function Footer() {
       <div className="footer__inner">
         <Logo className="footer__logo" />
         <span>Plan your day on a budget · © {new Date().getFullYear()}</span>
+        <Link to="/account/delete" className="footer__link">Delete your account</Link>
         <p className="footer__credits">
           Data and guides:{' '}
           {DATA_CREDITS.map((credit, index) => (

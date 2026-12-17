@@ -45,17 +45,21 @@ DEMO_PLACES: Dict[str, List[tuple]] = {
         # Mid-range, so a R1,000 day doesn't land on a fine-dining tasting menu.
         ("Jonkershuis at Groot Constantia", "Constantia", "food", 2, "restaurant, winery"),
         ("Zeitz MOCAA", "V&A Waterfront", "art", None, "art_museum, museum"),
-        # Area "Kirstenbosch" so the curated entry fee (app/data/costs/cape-town.yaml) matches.
         ("Kirstenbosch National Botanical Garden", "Kirstenbosch", "outdoor", None, "botanical_garden, park"),
-        # A heritage walk, not nature: it serves art and history.
         ("Bo-Kaap", "Bo-Kaap", "art", None, "neighbourhood, tourist_attraction"),
         ("The Gin Bar", "City Bowl", "nightlife", 2, "bar, cocktail_bar"),
         ("Tjing Tjing Rooftop Bar", "City Bowl", "nightlife", 2, "bar, rooftop"),
-        # Added after the list above, so existing mock_cape-town_N ids don't move.
-        ("Lion's Head", "Kirstenbosch", "outdoor", None, "hiking_area, park"),
-        ("Sea Point Promenade", "Sea Point", "outdoor", None, "park, tourist_attraction"),
-        ("Camps Bay Beach", "Camps Bay", "outdoor", None, "beach, tourist_attraction"),
-        # Night out in Areas marked night_safe (app/data/areas/cape-town.yaml).
+        ("Bootlegger Coffee Company", "Sea Point", "cafe", 1, "cafe, coffee_shop"),
+        ("Mojo Market", "Sea Point", "food", 1, "market, food"),
+        ("V&A Food Market", "V&A Waterfront", "food", 1, "market, food"),
+        ("Harbour House", "Kalk Bay", "food", 3, "seafood_restaurant, restaurant"),
+        ("Table Mountain Aerial Cableway", "Table Mountain", "outdoor", None, "tourist_attraction"),
+        ("Lion's Head", "Lion's Head", "outdoor", None, "hiking_area"),
+        ("Camps Bay Beach", "Camps Bay", "outdoor", None, "beach"),
+        ("Sea Point Promenade", "Sea Point", "outdoor", None, "park"),
+        ("Iziko South African Museum", "City Bowl", "art", None, "museum"),
+        # Night out in Areas marked night_safe (app/data/areas/cape-town.yaml), so
+        # "nature by day, clubbing at night" keeps its club; dinner near them.
         ("Shimmy Beach Club", "V&A Waterfront", "nightlife", 3, "night_club, bar"),
         ("Café Caprice", "Camps Bay", "nightlife", 2, "bar, night_club"),
         ("Grand Africa Café & Beach", "V&A Waterfront", "food", 3, "restaurant, bar"),
@@ -115,16 +119,6 @@ DEMO_PLACES: Dict[str, List[tuple]] = {
     ],
 }
 
-# Itinerary slot -> demo categories that can fill it
-SLOT_CATEGORIES = {
-    "breakfast": ["cafe"],
-    "lunch": ["food"],
-    "dinner": ["food"],
-    "activity": ["art", "outdoor"],
-    "nightlife": ["nightlife"],
-}
-
-
 def demo_places(city: City) -> List[Dict[str, Any]]:
     """The city's demo places, shaped like Places API results."""
     places = []
@@ -155,9 +149,3 @@ def demo_search(city: City, query: str) -> List[Dict[str, Any]]:
         return sum(1 for w in words if w.rstrip("s") in hay)
 
     return sorted(demo_places(city), key=score, reverse=True)
-
-
-def demo_slot(city: City, slot: str) -> List[Dict[str, Any]]:
-    """Demo places that fit an itinerary slot such as 'breakfast' or 'nightlife'."""
-    categories = SLOT_CATEGORIES.get(slot, ["food"])
-    return [p for p in demo_places(city) if p["category"] in categories]
