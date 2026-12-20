@@ -31,7 +31,8 @@ from app.services.areas import areas_for, find_area
 from app.services.compose import ComposedPlan, compose
 from app.services.demo_places import demo_places
 from app.services.llm import llm as default_llm
-from app.services.retrieval import PlaceCandidate, candidates_for, slot_interests
+from app.services.interests import INTERESTS
+from app.services.retrieval import PlaceCandidate, candidates_for, search_areas, slot_interests
 from app.services.scoring import rank_plan
 from app.services.skeleton import Slot, build_skeleton
 from app.services.sun import sunset
@@ -77,7 +78,28 @@ class PlanResult:
 def demo_candidates(slots: Sequence[Slot], brief: Brief) -> Dict[int, List[PlaceCandidate]]:
     """The city's Demo places as candidates, at their Area's centre (or the city's), never live checked."""
     pool = demo_pool(brief)
-    return {i: [p for p in pool if set(p.interests) & set(slot_interests(slot, brief))] for i, slot in enumerate(slots)}
+    near = {a.slug for a in search_areas(brief) or []}
+    out = {}
+    for i, slot in enumerate(slots):
+        fits = [p for p in pool if set(p.interests) & set(slot_interests(slot, brief))]
+        # The asked-for Area first, then its neighbours, then anywhere in the city.
+        home = [p for p in fits if brief.area and p.area_id == brief.area]
+        nearby = [p for p in fits if p.area_id in near]
+        out[i] = home or nearby or fits
+    return out
+
+
+def _demo_interests(category: str, types: Sequence[str]) -> List[str]:
+    """
+    A Demo place's interests: those its broad category gives, plus every
+    interest whose Google types it has, so a museum is found for "museums"
+    and a hiking trail for "hiking".
+    """
+    found = list(DEMO_INTERESTS.get(category, ()))
+    for key, interest in INTERESTS.items():
+        if key not in found and set(types) & set(interest.included_types):
+            found.append(key)
+    return found
 
 
 def demo_pool(brief: Brief) -> List[PlaceCandidate]:
@@ -85,11 +107,11 @@ def demo_pool(brief: Brief) -> List[PlaceCandidate]:
     pool = []
     for n, place in enumerate(demo_places(city), start=1):
         area = find_area(city.slug, place["address"].split(",")[0])
+        types = [t.strip() for t in place["types"].split(",")]
         lat, lng = (area.lat, area.lng) if area else (city.lat, city.lng)
         pool.append(PlaceCandidate(
             place_id=-n, google_place_id=None, name=place["name"], lat=lat, lng=lng, area_id=area.slug if area else None,
-            categories=[t.strip() for t in place["types"].split(",")], interests=list(DEMO_INTERESTS.get(place["category"], ())),
-            confidence=0.5,
+            categories=types, interests=_demo_interests(place["category"], types), confidence=0.5,
         ))
     return pool
 

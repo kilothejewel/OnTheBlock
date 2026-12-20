@@ -8,6 +8,7 @@ centre must lie inside its city's bounds.
 """
 
 import math
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import List, Optional, Tuple
@@ -115,6 +116,31 @@ def find_area(city_slug: str, text: str) -> Optional[Area]:
         if wanted in {" ".join(n.replace("the ", " ").split()) for n in names}:
             return area
     return None
+
+
+# Names that are ordinary words as well: they count only as written, with a capital.
+_COMMON_WORDS = {"town", "gardens", "the mountain", "the promenade"}
+
+
+def mentioned_area(city_slug: str, text: str) -> Optional[Area]:
+    """
+    The one Area a chat message names ("in the City Bowl", "coffee in sea
+    point"), or None when it names none or more than one, so the planner
+    chooses. Whole words only.
+    """
+    found = set()
+    for area in areas_for(city_slug):
+        for term in (area.name, *area.aliases):
+            common = term.lower() in _COMMON_WORDS
+            written = term[0].upper() + term[1:] if common else term
+            pattern = rf"(?<![\w']){re.escape(written)}(?![\w'])"
+            if re.search(pattern, text or "", 0 if common else re.IGNORECASE):
+                found.add(area.slug)
+                break
+    if len(found) != 1:
+        return None
+    slug = found.pop()
+    return next(a for a in areas_for(city_slug) if a.slug == slug)
 
 
 def area_at(city_slug: str, lat: float, lng: float) -> Optional[Area]:

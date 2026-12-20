@@ -207,3 +207,24 @@ class TestFreeTextAfterAPlan:
     @pytest.mark.parametrize("text", ["just me", "going solo, R800 and nature", "by myself"])
     def test_a_party_of_one(self, text):
         assert rules_understand(text, has_plan=False, today=TODAY)[0].patch.party_size == 1
+
+
+# --- Areas in the rules intake --------------------------------------------------
+
+@pytest.mark.parametrize("text,area", [
+    ("Saturday day out in the City Bowl, R600 each, coffee and a museum", "city-bowl"),
+    ("coffee in sea point, R300", "sea-point"),
+    ("A night out at the Waterfront, R800", "va-waterfront"),
+    ("Brunch in Kalk Bay and a walk, R400", "kalk-bay"),
+    ("Something fun in town for R500", None),  # "town" is too common to read as the City Bowl
+    ("Kirstenbosch gardens and a picnic, R300", "kirstenbosch"),  # lower-case "gardens" isn't the Gardens alias
+    ("Table Mountain then Camps Bay, R700", None),  # two Areas: the planner chooses
+    ("R500 day of beaches and coffee", None),
+])
+def test_the_rules_read_an_area_of_the_city(text, area):
+    result, _ = rules_understand(text, has_plan=False, today=TODAY, city="cape-town")
+    assert result.patch.area == area
+
+
+def test_without_a_city_the_rules_read_no_area():
+    assert rules_understand("coffee in Sea Point, R300", has_plan=False, today=TODAY)[0].patch.area is None

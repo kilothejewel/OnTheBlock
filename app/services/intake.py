@@ -136,7 +136,7 @@ async def understand(
     today = today_in(city_slug) if city else date.today()
     latest = next((t.text for t in reversed(history) if t.role == "user"), "")
 
-    result, sure = rules_understand(latest, has_plan=has_plan, today=today, currency=currency)
+    result, sure = rules_understand(latest, has_plan=has_plan, today=today, currency=currency, city=city_slug if city else None)
     used_llm = False
     if not sure:
         chain = llm or default_llm
