@@ -1,6 +1,8 @@
-import { Search, LoaderCircle, Compass, Info } from 'lucide-react';
+import { useRef } from 'react';
+import { Search, LoaderCircle, Info } from 'lucide-react';
+import PlaceArt from './PlaceArt';
 import PlaceCard from './PlaceCard';
-import { EmptyState, RetryPanel } from './Feedback';
+import { RetryPanel } from './Feedback';
 import { cityBySlug, useCities } from '../lib/cities';
 import { isDemoPlaceId } from '../lib/places';
 import { isSameFavourite } from '../state/favourites';
@@ -20,9 +22,10 @@ function SkeletonCard() {
 }
 
 // Quick starts on the empty Discover screen: tapping one searches for it.
-const DISCOVER_CATEGORIES = ['Food', 'Coffee', 'Nightlife', 'Nature', 'Beaches'];
+const DISCOVER_CATEGORIES = ['Beaches', 'Coffee', 'Food', 'Nature', 'Nightlife'];
 
 export default function DiscoverView({ city, searchQuery, setSearchQuery, onSearch, onPickCategory, searchLoading, searchError, onRetry, places, savedHotspots, onToggleSave }) {
+  const box = useRef(null);
   const cityName = cityBySlug(useCities(), city)?.name;
   const isDemo = places.length > 0 && places.every((p) => p.demo || isDemoPlaceId(p.google_place_id));
 
@@ -30,7 +33,7 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
     <>
       <section className="page-header">
         <span className="eyebrow">Discover</span>
-        <h1 className="page-title">What's good on the block?</h1>
+        <h1 className="page-title">What's good <strong>on the block?</strong></h1>
         <p className="page-lede">Find cafés, bars, restaurants and things to do in {cityName}. Save the ones you like.</p>
       </section>
 
@@ -41,6 +44,7 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
             <Search className="input-group__icon" size={20} aria-hidden="true" />
             <input
               id="discover-search"
+              ref={box}
               className="input"
               type="search"
               value={searchQuery}
@@ -48,7 +52,9 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
               placeholder="e.g. rooftop bars, brunch, live music"
             />
           </div>
-          <button type="submit" className="btn btn--primary btn--lg" disabled={searchLoading || !searchQuery.trim()}>
+          {/* With nothing typed it takes you to the box, rather than sitting there greyed out. */}
+          <button type={searchQuery.trim() ? 'submit' : 'button'} className="btn btn--primary btn--lg" disabled={searchLoading}
+            onClick={() => { if (!searchQuery.trim()) box.current?.focus(); }}>
             {searchLoading ? <LoaderCircle size={18} className="spinner" aria-hidden="true" /> : <Search size={18} aria-hidden="true" />}
             {searchLoading ? 'Searching…' : 'Find places'}
           </button>
@@ -62,21 +68,17 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
       ) : searchError ? (
         <RetryPanel message={searchError.message} onRetry={onRetry} busy={searchLoading} />
       ) : places.length === 0 ? (
-        <EmptyState
-          icon={Compass}
-          title={`What are you in the mood for in ${cityName || 'the city'}?`}
-          action={(
-            <div className="chip-row chip-row--center" role="group" aria-label="Popular searches">
-              {DISCOVER_CATEGORIES.map((category) => (
-                <button key={category} type="button" className="chip" onClick={() => onPickCategory(category)}>
-                  {category}
-                </button>
-              ))}
-            </div>
-          )}
-        >
-          Search for anything, or start with one of these.
-        </EmptyState>
+        <section aria-labelledby="moods-title">
+          <h2 id="moods-title" className="section-title">What are you in the mood for in {cityName || 'the city'}?</h2>
+          <div className="moods" role="group" aria-label="Popular searches">
+            {DISCOVER_CATEGORIES.map((category) => (
+              <button key={category} type="button" className="mood" onClick={() => onPickCategory(category)}>
+                <PlaceArt text={category} />
+                <span className="mood__label">{category}</span>
+              </button>
+            ))}
+          </div>
+        </section>
       ) : (
         <>
           <div className="results-head">

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Compass, Sparkles, History, Heart, LogIn, LogOut, Trash2 } from 'lucide-react';
+import { Compass, Sparkles, History, Heart, LogIn, LogOut, Moon, Sun, SunMoon, Trash2 } from 'lucide-react';
 import Logo from './Logo';
 import CityPicker from './CityPicker';
+import { useLook } from '../state/contexts';
 
 // id is the first part of the tab's path (/history/12 is the History tab).
 const TABS = [
@@ -11,6 +12,23 @@ const TABS = [
   { id: 'history', path: '/history', label: 'History', Icon: History },
   { id: 'favorites', path: '/favorites', label: 'Favorites', Icon: Heart },
 ];
+
+const LOOK_BUTTON = {
+  auto: { Icon: SunMoon, now: 'automatic, dark for a Night out', next: 'day' },
+  day: { Icon: Sun, now: 'day', next: 'night' },
+  night: { Icon: Moon, now: 'night', next: 'automatic' },
+};
+
+function LookButton() {
+  const { look, cycleLook } = useLook();
+  const { Icon, now, next } = LOOK_BUTTON[look];
+  const label = `Look: ${now}. Change to ${next}`;
+  return (
+    <button type="button" className="look-btn" aria-label={label} title={label} onClick={cycleLook}>
+      <Icon size={20} aria-hidden="true" />
+    </button>
+  );
+}
 
 function AccountMenu({ username, onLogout, onDeleteAccount }) {
   const [open, setOpen] = useState(false);
@@ -97,6 +115,7 @@ export function TopBar({ activeTab, onNavigate, savedCount, username, onLogout, 
             </button>
           ))}
         </nav>
+        <LookButton />
         {username ? (
           <AccountMenu username={username} onLogout={onLogout} onDeleteAccount={() => onNavigate('/account/delete')} />
         ) : (

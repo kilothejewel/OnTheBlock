@@ -21,7 +21,7 @@ export default function PlaceCard({ place, isSaved, onToggleSave, loadPhoto = tr
 
   return (
     <article className="card place-card hover-zoom">
-      <PlacePhoto category={category} seed={place.google_place_id || place.name} src={place.photo_url} placeId={loadPhoto ? place.google_place_id : undefined}>
+      <PlacePhoto category={category} hint={`${place.name || ''} ${place.types || ''}`} src={place.photo_url} placeId={loadPhoto ? place.google_place_id : undefined}>
         {price ? <span className="badge">{price}</span> : <span />}
         {isDemo && <span className="badge badge--demo">Demo</span>}
       </PlacePhoto>

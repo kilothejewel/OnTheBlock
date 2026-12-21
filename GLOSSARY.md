@@ -16,6 +16,10 @@ _Avoid_: Request, query, preferences
 Whether a Plan is a Day out, a Night out or a Full day.
 _Avoid_: Vibe, nightlife flag
 
+**Look**:
+How the app is coloured: Day (red and blush) or Night (dark, with a glow). On automatic it follows the Plan's Mode, so a Night out turns the app dark.
+_Avoid_: Theme, skin, dark mode
+
 **Day out**:
 A Plan that runs through the daytime, from morning into the evening.
 

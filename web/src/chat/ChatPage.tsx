@@ -3,13 +3,16 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router';
 import {
-  Car, CarTaxiFront, ChevronDown, ChevronUp, ExternalLink, Footprints, Globe, MapPin, MessageCircleQuestion, Phone, RotateCcw,
+  ArrowUpRight, Car, CarTaxiFront, ChevronDown, ChevronUp, ExternalLink, Footprints, Globe, MapPin, MessageCircleQuestion, Phone, RotateCcw,
   Send, Sparkles, TriangleAlert,
 } from 'lucide-react';
 import GoogleAttribution from '../components/GoogleAttribution';
+import PlaceArt from '../components/PlaceArt';
 import { cityBySlug, useCities } from '../lib/cities';
-import { useAccountPrompt, useLibrary, usePlanning, useSession } from '../state/contexts';
+import { useAccountPrompt, useLibrary, useLook, usePlanning, useSession } from '../state/contexts';
 import { basisLabel, breakdown, closeToBudget, money, overBudget, range, total, totalLine } from './money';
+import PlanningScene from './PlanningScene';
+import { planningStep } from './planningSteps';
 import type { Chip, Leg, Stop } from './types';
 import { type Action, type Line, type Source, chipMessage, useChat } from './useChat';
 
@@ -194,8 +197,9 @@ function StopCard({ stop, currency, demo = false }: { stop: Stop; currency: stri
   const cost = range(stop.cost_min, stop.cost_max, currency);
   return (
     <li className="stop">
-      <div className="stop__time">{stop.start_time}</div>
+      <span className="stop__art"><PlaceArt category={stop.slot_kind} text={`${stop.name} ${stop.title ?? ''}`} /></span>
       <div className="stop__body">
+        <div className="stop__time">{stop.start_time}</div>
         <h3 className="stop__name">{stop.name}</h3>
         {stop.area && <div className="stop__area"><MapPin size={12} aria-hidden="true" /> {stop.area}</div>}
         <p className="stop__why">{stop.why}</p>
@@ -231,6 +235,7 @@ export default function ChatPage() {
   const { ensureGuest, signedIn, api } = useSession();
   const { addTrip } = useLibrary();
   const { requireAccount, noteEngagement } = useAccountPrompt();
+  const { night, setPlanMode } = useLook();
   // "Add to a plan" from Favorites (#175) opens here with the place in the box, ready to send.
   const [searchParams] = useSearchParams();
   const [text, setText] = useState(() => {
@@ -251,6 +256,14 @@ export default function ChatPage() {
   const budget = perPerson(chat.brief);
   const sum = useMemo(() => total(chat.stops), [chat.stops]);
   const ready = Boolean(chat.plan) || chat.stops.length > 0;
+
+  // The look follows the Plan: a Night out turns the app dark. While a chat is
+  // being restored its Mode isn't known yet, so the last one stays.
+  const mode = typeof chat.brief.mode === 'string' ? chat.brief.mode : null;
+  const { restoring } = chat;
+  useEffect(() => {
+    if (!restoring) setPlanMode(mode);
+  }, [mode, restoring, setPlanMode]);
 
   const { city: planningCity, changeCity } = planning;
   useEffect(() => {
@@ -299,13 +312,15 @@ export default function ChatPage() {
     }
   };
 
+  const empty = chat.lines.length === 0;
+  const planningNow = chat.busy && chat.stops.length === 0 && planningStep(chat.status) >= 0;
   const confirmed = chat.lines.some((l) => l.role === 'user' && l.text.toLowerCase() === 'looks good') && chat.chips.length === 0;
 
   return (
     <div className="chat-page">
       <section className="chat-panel" aria-label="Chat">
         <header className="chat-panel__head">
-          <h1 className="chat-panel__title">Plan in {city?.name ?? 'your city'}</h1>
+          <h1 className={empty ? 'sr-only' : 'chat-panel__title'}>Plan in {city?.name ?? 'your city'}</h1>
           {chat.lines.length > 0 && (
             <button type="button" className="btn btn--ghost btn--sm" onClick={chat.startOver}>
               <RotateCcw size={14} aria-hidden="true" /> New plan
@@ -316,14 +331,20 @@ export default function ChatPage() {
         <BriefCard brief={chat.brief} currency={currency} />
 
         <div className="chat-log" aria-live="polite">
-          {chat.lines.length === 0 && (
-            <div className="chat-empty">
-              <Sparkles size={20} aria-hidden="true" />
-              <p>Tell me what kind of day or night you want, and your budget. Or try one of these:</p>
-              <div className="chip-row">
+          {empty && !chat.restoring && (
+            <div className="chat-welcome">
+              <h2 className="display-title">
+                {night ? <>The city's open.<br />Where to?</> : <>Let's <strong>plan</strong> your<br />perfect day out</>}
+              </h2>
+              <p className="chat-welcome__lede">Tell me what kind of day or night you want, and your budget. Or try one of these:</p>
+              <div className="starters">
                 {(STARTERS[citySlug] ?? DEFAULT_STARTERS).map((s) => (
-                  <button key={s} type="button" className="chip" disabled={chat.busy}
-                    onClick={() => { noteEngagement(); void chat.send({ content: s }, s); }}>{s}</button>
+                  <button key={s} type="button" className="starter" disabled={chat.busy}
+                    onClick={() => { noteEngagement(); void chat.send({ content: s }, s); }}>
+                    <span className="starter__art"><PlaceArt text={s} /></span>
+                    <span className="starter__text">{s}</span>
+                    <ArrowUpRight className="starter__go" size={20} aria-hidden="true" />
+                  </button>
                 ))}
               </div>
             </div>
@@ -332,7 +353,8 @@ export default function ChatPage() {
             <Bubble key={line.id} line={line} busy={chat.busy} onRetry={chat.retry} onAsk={() => input.current?.focus()} />
           ))}
           {confirmed && !chat.busy && <p className="chat-hint">{ASK_HINT}: hours, prices, the area, how to get in touch.</p>}
-          {chat.status && <div className="chat-status" role="status"><span className="dots" aria-hidden="true" /> {chat.status}</div>}
+          {planningNow && <PlanningScene status={chat.status ?? ''} />}
+          {chat.status && !planningNow && <div className="chat-status" role="status"><span className="dots" aria-hidden="true" /> {chat.status}</div>}
           {chat.error?.retryable && (
             <button type="button" className="btn btn--outline" onClick={chat.retry} disabled={chat.busy}>
               <RotateCcw size={14} aria-hidden="true" /> Try again
@@ -350,15 +372,17 @@ export default function ChatPage() {
             onChange={(e) => setText(e.target.value)}
           />
           {text.length > MAX_INPUT - 50 && <span className="chat-input__count">{MAX_INPUT - text.length}</span>}
-          <button className="btn btn--primary btn--icon" type="submit" aria-label="Send" disabled={chat.busy || !text.trim()}>
-            <Send size={16} aria-hidden="true" />
+          {/* Never greyed out: with nothing typed it takes you to the box instead. */}
+          <button className="send-btn" type={text.trim() ? 'submit' : 'button'} aria-label="Send" aria-disabled={chat.busy || !text.trim()}
+            onClick={() => { if (!text.trim()) input.current?.focus(); }}>
+            {chat.busy ? <span className="send-btn__dots" aria-hidden="true"><i /><i /><i /></span> : <Send size={21} aria-hidden="true" />}
           </button>
         </form>
       </section>
 
       <section className={`plan-panel ${ready ? 'plan-panel--ready' : ''} ${sheetOpen ? 'plan-panel--open' : ''}`} aria-label="Your plan">
         <button type="button" className="plan-panel__handle" onClick={() => setSheetOpen((o) => !o)} aria-expanded={sheetOpen}>
-          <span>{sheetOpen ? 'Hide plan' : `Your plan · ${chat.stops.length} stops · ${totalLine(sum, currency)}`}</span>
+          <span>{sheetOpen ? 'Hide plan' : `Your plan · ${chat.stops.length} ${chat.stops.length === 1 ? 'stop' : 'stops'} · ${totalLine(sum, currency)}`}</span>
           {sheetOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
         </button>
         {!ready ? (

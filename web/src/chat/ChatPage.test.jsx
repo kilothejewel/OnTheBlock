@@ -138,6 +138,41 @@ describe('the chat planner', () => {
     expect(screen.getByText('Hours not confirmed')).toBeTruthy();
   });
 
+  it('turns the app dark for a Night out, and back to the day look for a new plan', async () => {
+    const night = PLAN_STREAM.replace('"mode":"day"', '"mode":"night"');
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, night, 'text/event-stream'] });
+    renderAt('/plan/cape-town');
+    const starter = await screen.findByRole('button', { name: 'R500 day of beaches and coffee' });
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+
+    fireEvent.click(starter);
+    await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New plan' }));
+    await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBeUndefined());
+  });
+
+  it('keeps the look someone picked, whatever the Plan', async () => {
+    fakeApi({ ...BASE, 'POST /chats/chat-1/messages': [200, PLAN_STREAM, 'text/event-stream'] });
+    renderAt('/plan/cape-town');
+    fireEvent.click(await screen.findByRole('button', { name: /^Look: automatic/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Look: day/ }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    fireEvent.click(screen.getByRole('button', { name: 'R500 day of beaches and coffee' }));
+    expect(await screen.findByRole('heading', { name: 'Kirstenbosch' })).toBeTruthy();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('takes you to the message box when Send is pressed with nothing typed', async () => {
+    const calls = fakeApi(BASE);
+    renderAt('/plan/cape-town');
+    const box = await screen.findByLabelText('Message');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(document.activeElement).toBe(box);
+    expect(calls.map((c) => c.key)).not.toContain('POST /chats');
+  });
+
   it('sends chips back as structured messages and picks several interests at once', async () => {
     const ask = sse([{ type: 'message', text: 'What are you into?', chips: [
       { label: 'Nature', payload: { field: 'interests', value: ['nature'] } },

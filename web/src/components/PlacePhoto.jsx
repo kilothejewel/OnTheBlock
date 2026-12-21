@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { MapPin } from 'lucide-react';
-import { photoFor } from '../lib/places';
-import { CATEGORY_ICONS } from '../lib/categoryIcons';
+import PlaceArt from './PlaceArt';
 import { fetchPlacePhoto, isLivePlaceId } from '../lib/photos';
 
 // A photo slot that always looks finished. In order of preference: an explicit
 // `src`, the place's real Google photo (with the photographer credit Google
-// requires), a category stock photo, and a category icon if no image loads.
-export default function PlacePhoto({ category = 'place', seed = '', src, placeId, alt = '', className = '', iconSize = 40, children }) {
+// requires), and our own drawing for that kind of place (PlaceArt), which `hint`
+// (the place's name, types or a Stop's words) helps to choose.
+export default function PlacePhoto({ category = 'place', hint = '', src, placeId, alt = '', className = '', children }) {
   const wantsLive = !src && isLivePlaceId(placeId);
   // { placeId, photo } once the lookup for that place has answered
   const [live, setLive] = useState(null);
@@ -26,19 +25,12 @@ export default function PlacePhoto({ category = 'place', seed = '', src, placeId
 
   const liveAnswered = live?.placeId === placeId;
   const livePhoto = wantsLive && liveAnswered && live.photo?.url && !failedUrls.has(live.photo.url) ? live.photo : null;
-  const stockUrl = photoFor(category, seed);
-  // While the real photo is being looked up, show the empty tile rather than
-  // flashing a stock photo that is about to be replaced.
-  const waiting = wantsLive && !liveAnswered;
-  const url = src || livePhoto?.url || (waiting ? null : stockUrl);
-  const failed = url && failedUrls.has(url);
-  const Icon = CATEGORY_ICONS[category] || MapPin;
+  const url = (src && !failedUrls.has(src) ? src : null) || livePhoto?.url;
 
   return (
     <div className={`photo ${className}`}>
-      {failed ? (
-        <Icon size={iconSize} strokeWidth={1.5} aria-hidden="true" />
-      ) : url && (
+      <PlaceArt category={category} text={hint} />
+      {url && (
         <img
           src={url}
           alt={alt}
