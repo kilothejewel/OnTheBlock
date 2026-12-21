@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from typing import List, Optional, Tuple
 
 from app.schemas.llm import ChangeRequest, IntakePatch, IntakeResult, LLMMeta, PlaceRef
+from app.services.areas import mentioned_area
 from app.services.interests import INTERESTS, match_interests
 
 # --------------------------------------------------------------------------
@@ -207,7 +208,7 @@ def _is_question(text: str) -> bool:
     return "?" in text or bool(_QUESTION_START.match(text.strip()))
 
 
-def rules_understand(text: str, *, has_plan: bool, today: date, currency: str = "ZAR") -> Tuple[IntakeResult, bool]:
+def rules_understand(text: str, *, has_plan: bool, today: date, currency: str = "ZAR", city: Optional[str] = None) -> Tuple[IntakeResult, bool]:
     """
     (result, sure): what the rules make of one message, and whether that's
     enough to skip the LLM. Not sure means "a model would do better", never
@@ -258,10 +259,11 @@ def rules_understand(text: str, *, has_plan: bool, today: date, currency: str = 
     party_size = (int(party.group(1)) if party.group(1).isdigit() else _PARTY_WORDS[party.group(1).lower()]) if party else (2 if _COUPLE.search(text) else 1 if _SOLO.search(text) else None)
     if basis is None and amount and party_size and party_size > 1:
         basis = "total"  # "R2k for two" reads as the whole amount for the group
+    area = mentioned_area(city, text) if city else None
     patch = IntakePatch(
         interests=interests, budget_amount=amount, budget_basis=basis, party_size=party_size,
-        date=day.isoformat() if day else None, mode=mode, start_time=start,
+        date=day.isoformat() if day else None, mode=mode, start_time=start, area=area.slug if area else None,
     )
-    found = any([interests, amount is not None, day, mode, party_size, start])
+    found = any([interests, amount is not None, day, mode, party_size, start, area])
     # Sure only when the message is plainly a budget and Interests, the common opener.
     return result("brief_info", bool(interests) and amount is not None, patch=patch) if found else result("brief_info", False, patch=patch)

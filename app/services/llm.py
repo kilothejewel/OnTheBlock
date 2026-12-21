@@ -513,7 +513,7 @@ class RulesLLMClient:
         city = CITIES.get((brief or {}).get("city") or "cape-town")
         result, _ = rules_understand(
             latest, has_plan=has_plan, today=date.fromisoformat(today) if today else date.today(),
-            currency=city.currency if city else "ZAR",
+            currency=city.currency if city else "ZAR", city=city.slug if city else None,
         )
         return result
 

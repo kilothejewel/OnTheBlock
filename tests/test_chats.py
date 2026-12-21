@@ -187,3 +187,27 @@ def test_demo_pool_uses_real_areas_so_sourced_fees_apply():
                          "activity", get_city("cape-town"))
     assert cost.basis == "fee_table" and cost.min == 110
     assert "nature" not in pool["Bo-Kaap"].interests and "history" in pool["Bo-Kaap"].interests
+
+
+def test_demo_places_match_interests_by_their_types_too():
+    """A Demo museum is found for "museums", not only for its broad category (art, history)."""
+    from app.schemas.brief import Brief
+    from app.services.planner import demo_pool
+    pool = {p.name: p for p in demo_pool(Brief.model_construct(city="cape-town"))}
+    assert "museums" in pool["Iziko South African Museum"].interests
+    assert {"art", "museums"} <= set(pool["Zeitz MOCAA"].interests)
+    assert "hiking" in pool["Lion's Head"].interests
+    assert "markets" in pool["Mojo Market"].interests
+
+
+def test_a_demo_museum_request_gets_a_priced_museum_stop(client):
+    headers = guest_headers(client)
+    chat = new_chat(client, headers)
+    stream = send(client, headers, chat["id"],
+                  content="Saturday day out in the City Bowl, R600 each for two of us, coffee and a museum, no car")
+    stops = [data["stop"] for name, data in stream if name == "plan.stop"]
+    done = dict(stream)["plan.done"]
+    museum = next(s for s in stops if s["name"] in ("Iziko South African Museum", "Zeitz MOCAA"))
+    assert museum["cost_basis"] == "fee_table" and museum["cost_min"] > 0
+    assert not any("museums" in note for note in done["notes"])
+    assert not {s["area"] for s in stops} & {"Sea Point", "Camps Bay"}  # kept to the City Bowl and its neighbours
