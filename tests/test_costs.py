@@ -27,6 +27,13 @@ def cape_town_file(**sections):
             {"key": "zeitz", "name": "Zeitz MOCAA", "value": 260, "place_id": "ChIJzeitz00001", **SOURCE},
             {"key": "kirstenbosch", "name": "Kirstenbosch", "value": None, "match_names": ["Kirstenbosch"], "todo": "TODO(cameron): fee", "source_url": "https://example.com"},
         ],
+        "venues": [
+            {"key": "bakery", "name": "Bakery", "per_person": [85, 214], "match_names": ["Jason Bakery"], **SOURCE},
+            {"key": "harbour", "name": "Harbour House Kalk Bay", "per_person": [280, 440], "match_names": ["Harbour House"],
+             "area": "kalk-bay", **SOURCE},
+            {"key": "garden-cafe", "name": "Garden cafe", "per_person": [60, 120], "match_names": ["Kirstenbosch"], **SOURCE},
+            {"key": "unpriced", "name": "Unpriced", "per_person": None, "match_names": ["Kloof Street House"], "todo": "menu is images"},
+        ],
         "price_level_bands": {**SOURCE, "lunch": {0: None, 1: [60, 120], 2: [120, 220], 3: None, 4: None}, "nightlife": {2: [150, 300]}},
         "category_bands": {**SOURCE, "night_club": [100, 250], "museum": [0, 120], "bar": None},
         "defaults": {**SOURCE, "lunch": [100, 200], "nightlife": 200, "dinner": None},
@@ -76,7 +83,21 @@ class TestEvidenceOrder:
         assert estimate(costs, place, "activity") == Cost(260, 260, "fee_table")
 
     def test_a_fee_row_without_a_price_falls_through(self, costs):
-        assert estimate(costs, {"name": "Kirstenbosch Gardens", "categories": ["museum"]}, "activity") == Cost(0, 120, "category_band")
+        assert estimate(costs, {"name": "Kirstenbosch Gardens", "categories": ["museum"]}, "activity") == Cost(60, 120, "venue_menu")
+
+    def test_1_venue_menu_by_name(self, costs):
+        assert estimate(costs, {"name": "Jason Bakery", "area": "city-bowl"}) == Cost(90, 210, "venue_menu")
+
+    def test_1_venue_menu_needs_the_area_when_the_row_has_one(self, costs):
+        assert estimate(costs, {"name": "Harbour House", "area": "kalk-bay"}, "dinner") == Cost(280, 440, "venue_menu")
+        assert estimate(costs, {"name": "Harbour House", "area": "va-waterfront"}, "dinner").basis != "venue_menu"
+
+    def test_1_venue_menu_beats_google_prices(self, costs):
+        place = {"name": "Jason Bakery", "confirmed": True, "price_range": {"startPrice": {"currencyCode": "ZAR", "units": "900"}}}
+        assert estimate(costs, place).basis == "venue_menu"
+
+    def test_a_venue_row_without_a_price_falls_through(self, costs):
+        assert estimate(costs, {"name": "Kloof Street House"}) == Cost(100, 200, "default")
 
     def test_2_google_price_range_when_confirmed(self, costs):
         place = {"name": "Bistro", "confirmed": True, "price_level": 2, "price_range": {
@@ -165,6 +186,8 @@ class TestInvalidFiles:
     @pytest.mark.parametrize("change, message", [
         (lambda d: d["fees"][1].update(value=-5), "cape-town.yaml is invalid:\n  fees[aquarium].value"),
         (lambda d: d["fees"][0].pop("checked_on"), "fees[cableway]: Value error, has amounts but no source_url"),
+        (lambda d: d["venues"][0].pop("source_url"), "venues[bakery]: Value error, has amounts but no source_url"),
+        (lambda d: d["venues"][0].update(per_person=[300, 100]), "venues[bakery].per_person"),
         (lambda d: d["category_bands"].update(museum=[200, 100]), "category_bands: museum: needs 0 <= min <= max"),
         (lambda d: d["category_bands"].update(museum="cheap"), "category_bands: museum: expected [min, max]"),
         (lambda d: d["price_level_bands"].update(brunch={1: [1, 2]}), "price_level_bands: brunch: unknown Slot kind"),

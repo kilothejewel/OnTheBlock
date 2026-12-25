@@ -3,7 +3,8 @@ The cost model (#96): a per-person range for every Stop, in the city's currency.
 
 `estimate_stop(place, slot, city)` tries, in order:
 
-1. the city's fee table (by Google place ID once known, else name + Area)
+1. the city's fee table (by Google place ID once known, else name + Area),
+   then its venue table: a per-person range read off the venue's own menu
 2. Google `priceRange` from the live check, when that Stop was confirmed
    (converted only if it isn't in the city's currency)
 3. Google `priceLevel` from the live check -> a band for the Slot kind
@@ -38,7 +39,7 @@ log = logging.getLogger(__name__)
 COSTS_DIR = Path(__file__).resolve().parents[1] / "data" / "costs"
 DEFAULT_FILE = "_default.yaml"
 
-Basis = Literal["fee_table", "google_price_range", "google_price_level", "category_band", "default", "beta_estimate", "unknown"]
+Basis = Literal["fee_table", "venue_menu", "google_price_range", "google_price_level", "category_band", "default", "beta_estimate", "unknown"]
 BASES: Tuple[str, ...] = Basis.__args__
 
 # Slot kinds a band can be given for: the planner's Slots plus the finer ones the data uses.
@@ -116,6 +117,28 @@ class _Fee(_Sourced):
         return self
 
 
+class _Venue(_Sourced):
+    """A cafe, restaurant or bar priced from its own published menu: one person, one dish or drink, before tip."""
+
+    key: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
+    name: str
+    per_person: Optional[List[float]] = None  # [min, max]
+    notes: Optional[str] = None
+    place_id: Optional[str] = None
+    match_names: List[str] = Field(default_factory=list)
+    area: Optional[str] = None
+
+    @field_validator("per_person")
+    @classmethod
+    def _range(cls, value):
+        return None if value is None else list(_band(value))
+
+    @model_validator(mode="after")
+    def _sourced(self):
+        self._require_source(self.per_person is not None)
+        return self
+
+
 class _Bands(_Sourced):
     """`name: [min, max]` rows (or a single amount, or null) plus the source fields."""
 
@@ -159,6 +182,7 @@ class _CostFile(BaseModel):
     city: str
     currency: Optional[str] = Field(None, pattern=r"^[A-Z]{3}$")
     fees: List[_Fee] = Field(default_factory=list)
+    venues: List[_Venue] = Field(default_factory=list)
     price_level_bands: _PriceLevelBands
     category_bands: _Bands
     defaults: _Bands
@@ -175,7 +199,7 @@ class _CostFile(BaseModel):
 
     @model_validator(mode="after")
     def _currency_when_priced(self):
-        priced = any(f.value is not None for f in self.fees) or any(
+        priced = any(f.value is not None for f in self.fees) or any(v.per_person for v in self.venues) or any(
             b is not None
             for section in (self.category_bands, self.defaults)
             for b in section.rows.values()
@@ -299,18 +323,29 @@ def _from_price_range(price_range: Any, city: City) -> Optional[Cost]:
     return _cost(start[1], end[1], "google_price_range", city, rate)
 
 
-def _fee(data: _CostFile, place: Mapping[str, Any], city: City) -> Optional[Cost]:
+def _matches(row: Any, place: Mapping[str, Any]) -> bool:
     place_id, name, area = place.get("google_place_id"), _fold(place.get("name")), place.get("area")
+    if row.place_id is not None and row.place_id == place_id:
+        return True
+    return bool(
+        (row.place_id is None or not place_id)
+        and name and any(_fold(n) in name for n in row.match_names) and (row.area is None or row.area == area)
+    )
+
+
+def _fee(data: _CostFile, place: Mapping[str, Any], city: City) -> Optional[Cost]:
+    rate = _rate(data.currency, city)
     for fee in data.fees:
-        by_id = fee.place_id is not None and fee.place_id == place_id
-        by_name = (
-            fee.place_id is None or not place_id
-        ) and name and any(_fold(n) in name for n in fee.match_names) and (fee.area is None or fee.area == area)
-        if by_id or by_name:
+        if _matches(fee, place):
             if fee.value is None:
-                return None  # known place, price still to check: fall through
-            rate = _rate(data.currency, city)
+                break  # known place, fee still to check: its menu may still price it
             return _cost(fee.value, fee.value, "fee_table", city, rate) if rate is not None else None
+    for venue in data.venues:
+        if _matches(venue, place):
+            if not venue.per_person:
+                return None
+            low, high = venue.per_person
+            return _cost(low, high, "venue_menu", city, rate) if rate is not None else None
     return None
 
 
