@@ -7,6 +7,7 @@ export const SessionContext = createContext(null);
 export const LibraryContext = createContext(null);
 export const PlanningContext = createContext(null);
 export const AccountPromptContext = createContext(null);
+export const LookContext = createContext(null);
 
 function useRequired(context, name) {
   const value = useContext(context);
@@ -19,6 +20,8 @@ export const useToast = () => useRequired(ToastContext, 'useToast');
 // token, username, signedIn, guestToken, signIn(jwt, name, refreshToken), signOut(), api(path, options),
 // actorApi(path, options): like api, but starts a guest session first when there's no account (#125)
 export const useSession = () => useRequired(SessionContext, 'useSession');
+// look ('auto' | 'day' | 'night'), night (what shows now), cycleLook(), setPlanMode(mode)
+export const useLook = () => useRequired(LookContext, 'useLook');
 // The signed-in user's Saved places and Trips.
 export const useLibrary = () => useRequired(LibraryContext, 'useLibrary');
 // The city, the Discover search and the Plan being made.

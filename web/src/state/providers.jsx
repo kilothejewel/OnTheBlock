@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Toast, WakingBanner } from '../components/Feedback';
 import AuthSheet from '../components/AuthSheet';
 import { ApiError, apiFetch } from '../lib/api';
@@ -6,7 +6,8 @@ import { SESSION_KEYS, clearStoredSession, expiresWithin, storeSession, storedAc
 import { useServerWaking } from '../lib/useServerWaking';
 import { cityBySlug, rememberCity, storedCity, useCities } from '../lib/cities';
 import { countEngagement, shouldShowSoftPrompt, snoozeSoftPrompt, softPromptSnoozed } from '../lib/accountPrompt';
-import { AccountPromptContext, LibraryContext, PlanningContext, SessionContext, ToastContext, useSession, useToast } from './contexts';
+import { LOOKS, applyLook, isNight, storeLook, storePlanMode, storedLook, storedPlanMode } from '../lib/look';
+import { AccountPromptContext, LibraryContext, LookContext, PlanningContext, SessionContext, ToastContext, useSession, useToast } from './contexts';
 import { useAuthSubmit } from './useAuthSubmit';
 import { favouriteKey, isSameFavourite, withNames } from './favourites';
 
@@ -41,6 +42,27 @@ function ToastProvider({ children }) {
       <Toast notification={notification} onDismiss={dismiss} />
     </ToastContext.Provider>
   );
+}
+
+// Day or Night look. Applied before the first paint, so a Night out never flashes the day look.
+function LookProvider({ children }) {
+  const [look, setLook] = useState(storedLook);
+  const [planMode, setMode] = useState(storedPlanMode);
+  const night = isNight(look, planMode);
+  useLayoutEffect(() => applyLook(night), [night]);
+
+  const setPlanMode = useCallback((mode) => {
+    storePlanMode(mode);
+    setMode(mode);
+  }, []);
+  const cycleLook = useCallback(() => {
+    const next = LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length];
+    storeLook(next);
+    setLook(next);
+  }, [look]);
+
+  const value = useMemo(() => ({ look, night, cycleLook, setPlanMode }), [look, night, cycleLook, setPlanMode]);
+  return <LookContext.Provider value={value}>{children}</LookContext.Provider>;
 }
 
 const GUEST_KEY = 'otb_guest_token';
@@ -473,14 +495,16 @@ function PlanningProvider({ children }) {
 // Every provider, in the order they depend on each other.
 export function AppProviders({ initialSession, children }) {
   return (
-    <ToastProvider>
-      <SessionProvider initialSession={initialSession}>
-        <AccountPromptProvider>
-          <LibraryProvider>
-            <PlanningProvider>{children}</PlanningProvider>
-          </LibraryProvider>
-        </AccountPromptProvider>
-      </SessionProvider>
-    </ToastProvider>
+    <LookProvider>
+      <ToastProvider>
+        <SessionProvider initialSession={initialSession}>
+          <AccountPromptProvider>
+            <LibraryProvider>
+              <PlanningProvider>{children}</PlanningProvider>
+            </LibraryProvider>
+          </AccountPromptProvider>
+        </SessionProvider>
+      </ToastProvider>
+    </LookProvider>
   );
 }

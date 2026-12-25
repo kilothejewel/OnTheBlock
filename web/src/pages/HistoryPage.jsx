@@ -39,7 +39,7 @@ function ChatCard({ chat, city }) {
   const budget = budgetLine(plan, currency);
   return (
     <article className="card trip-card hover-zoom">
-      <PlacePhoto category={plan?.cover_kind || 'place'} seed={chat.id} placeId={plan?.cover_place_id || undefined}>
+      <PlacePhoto category={plan?.cover_kind || 'place'} hint={plan?.stop_titles?.[0]} placeId={plan?.cover_place_id || undefined}>
         {budget ? <span className="badge">{budget}</span> : <span />}
         {!plan && <span className="badge badge--demo">No plan yet</span>}
       </PlacePhoto>
@@ -104,7 +104,7 @@ export function HistoryPage() {
     <>
       <section className="page-header">
         <span className="eyebrow">History</span>
-        <h1 className="page-title">Your plans</h1>
+        <h1 className="page-title">Your <strong>plans</strong></h1>
         <p className="page-lede">Every chat and plan you've made, ready to pick up again.</p>
       </section>
 

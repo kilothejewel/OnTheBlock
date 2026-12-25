@@ -1,25 +1,9 @@
 // Helpers for presenting places and itinerary stops: categories, photos,
 // money, time-of-day grouping and Google Maps links.
 
-// Free Unsplash photos (Unsplash License: free to use, no attribution
-// required). Loaded straight from Unsplash's CDN, which is how Unsplash asks
-// for its images to be used. If a photo can't load, PlacePhoto falls back to
-// a category icon tile, so nothing breaks offline.
-const UNSPLASH = (id) =>
-  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=800&q=70`;
-
-// Warm-lit restaurant terrace used behind the login screen's brand panel.
-export const AUTH_PHOTO = UNSPLASH('1726873800099-53f5496281e0').replace('w=800', 'w=1600');
-
-const PHOTOS = {
-  cafe: ['1621135177072-57c9b6242e7a', '1601065700897-d9fa1c093f3e'],
-  museum: ['1518998053901-5348d3961a04', '1569783721854-33a99b4c0bae'],
-  art: ['1530406831759-15c5c0cbce8b', '1540929819775-fcc7d4649250'],
-  food: ['1414235077428-338989a2e8c0', '1416453072034-c8dbfa2856b5'],
-  nightlife: ['1566417713940-fe7c737a9ef2', '1597075687490-8f673c6c17f6'],
-  outdoor: ['1515063312047-b40b86035e20', '1609811876402-241a4e0e5c05'],
-  place: ['1726873800099-53f5496281e0', '1648462908676-8305f0eff8e0'],
-};
+// Warm-lit restaurant terrace used behind the login screen's brand panel. A free
+// Unsplash photo, loaded from Unsplash's CDN as Unsplash asks.
+export const AUTH_PHOTO = 'https://images.unsplash.com/photo-1726873800099-53f5496281e0?auto=format&fit=crop&w=1600&q=70';
 
 // Order matters: the first rule that matches wins (e.g. "Sunset dinner at
 // X Diner & Bar" is food, not nightlife).
@@ -44,17 +28,6 @@ export function stopCategory(item) {
 
 export function placeCategory(place) {
   return categoryOf(place.types, place.name);
-}
-
-function hash(str = '') {
-  let h = 0;
-  for (let i = 0; i < str.length; i += 1) h = (h * 31 + str.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
-export function photoFor(category, seed) {
-  const list = PHOTOS[category] || PHOTOS.place;
-  return UNSPLASH(list[hash(seed) % list.length]);
 }
 
 // The itinerary service prefixes places it couldn't verify.

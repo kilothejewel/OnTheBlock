@@ -122,6 +122,7 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
   const [error, setError] = useState<ChatError | null>(null);
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [restoring, setRestoring] = useState(() => Boolean(remembered(city)));
   const [change, setChange] = useState<{ summary: string; previousVersionId: string } | null>(null);
   const lastBody = useRef<MessageIn | null>(null);
   const freshPlan = useRef(false);
@@ -157,6 +158,7 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
     setError(null);
     setBrief({ city });
     const id = remembered(city);
+    setRestoring(Boolean(id));
     if (!id) return undefined;
     (async () => {
       try {
@@ -165,6 +167,7 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
       } catch {
         remember(city, ''); // gone or someone else's: start fresh on the next message
       }
+      if (!cancelled) setRestoring(false);
     })();
     return () => {
       cancelled = true;
@@ -335,5 +338,5 @@ export function useChat({ city, getToken, onAccountRequired }: Options) {
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  return { chat, lines, status, brief, chips, stops, plan, error, busy, demo, change, send, retry, undo, startOver };
+  return { chat, lines, status, brief, chips, stops, plan, error, busy, demo, restoring, change, send, retry, undo, startOver };
 }

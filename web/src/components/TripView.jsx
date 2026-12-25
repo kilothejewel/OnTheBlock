@@ -26,7 +26,7 @@ function StopCard({ item, open, onToggle, currency, details }) {
   return (
     <article className="card stop hover-zoom">
       {/* The real photo only once the Stop is opened, so a Plan doesn't fetch one per Stop (#29). */}
-      <PlacePhoto category={category} seed={`${title}-${item.time}`} src={item.photo_url} placeId={open ? item.google_place_id : undefined} iconSize={44}>
+      <PlacePhoto category={category} hint={`${title} ${item.activity || ''}`} src={item.photo_url} placeId={open ? item.google_place_id : undefined}>
         <span className="time-chip">{item.time}</span>
         {Icon && <span className="icon-chip" aria-hidden="true"><Icon size={16} /></span>}
       </PlacePhoto>

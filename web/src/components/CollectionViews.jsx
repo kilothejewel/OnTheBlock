@@ -18,7 +18,7 @@ export function TripGrid({ trips, onOpen }) {
           <article key={trip.id} className="card trip-card hover-zoom">
             <PlacePhoto
               category={first ? stopCategory(first) : 'place'}
-              seed={first ? `${cleanLocation(first.location)}-${first.time}` : trip.title}
+              hint={first ? `${cleanLocation(first.location)} ${first.activity || ''}` : trip.title}
               src={first?.photo_url}
               placeId={first?.google_place_id}
             >
@@ -62,7 +62,7 @@ export function SavedView({ places, cities = [], onToggleSave, onUpdate, onDisco
     <>
       <section className="page-header">
         <span className="eyebrow">Favorites</span>
-        <h1 className="page-title">Your favorite places</h1>
+        <h1 className="page-title">Your <strong>favorite places</strong></h1>
         <p className="page-lede">Your shortlist, with your own notes. Add any of these to a day plan.</p>
       </section>
 
