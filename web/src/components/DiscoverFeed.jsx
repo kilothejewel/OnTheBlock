@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { Info, LoaderCircle, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Link } from 'react-router';
+import { Info, LoaderCircle } from 'lucide-react';
 import PlaceArt from './PlaceArt';
-import PlaceCard from './PlaceCard';
 import { RetryPanel } from './Feedback';
-import { useFeed } from '../lib/feed';
-import { isSameFavourite } from '../state/favourites';
+import { placeKey, useFeed } from '../lib/feed';
 
-function FeedTile({ tile, onOpen }) {
+function FeedTile({ tile }) {
   return (
     <li className={tile.featured ? 'feed-tile feed-tile--tall' : 'feed-tile'}>
-      <button type="button" className="feed-tile__button" onClick={() => onOpen(tile)}>
+      <Link className="feed-tile__button" to={`/places/${encodeURIComponent(placeKey(tile))}`}>
         {tile.cover_url
           ? <img className="feed-tile__img" src={tile.cover_url} alt="" loading="lazy" decoding="async" sizes="(min-width: 1200px) 20vw, (min-width: 768px) 25vw, 33vw" />
           : <PlaceArt category={tile.category} text={`${tile.name} ${tile.types || ''}`} />}
@@ -18,41 +17,21 @@ function FeedTile({ tile, onOpen }) {
           {tile.address && <span className="feed-tile__where">{tile.address.split(',')[0]}</span>}
         </span>
         {tile.featured && <span className="badge feed-tile__badge">Featured</span>}
-      </button>
+      </Link>
     </li>
   );
 }
 
-// A place opened from the grid, until its own page lands (#186): the place card in a sheet.
-function PlaceSheet({ place, isSaved, onToggleSave, onClose }) {
-  const ref = useRef(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onCloseRef.current(); };
-    document.addEventListener('keydown', onKey);
-    ref.current?.focus();
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
-  return (
-    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sheet place-sheet" role="dialog" aria-modal="true" aria-label={place.name} tabIndex={-1} ref={ref}>
-        <div className="place-sheet__head">
-          <button type="button" className="btn btn--ghost btn--icon" aria-label="Close" onClick={onClose}>
-            <X size={20} aria-hidden="true" />
-          </button>
-        </div>
-        <PlaceCard place={place} loadPhoto={false} isSaved={isSaved} onToggleSave={onToggleSave} />
-      </div>
-    </div>
-  );
-}
-
-export default function DiscoverFeed({ api, city, cityName, category, savedHotspots, onToggleSave }) {
+export default function DiscoverFeed({ api, city, cityName, category }) {
   const feed = useFeed(api, city, category);
-  const [open, setOpen] = useState(null);
   const sentinel = useRef(null);
-  const { loadMore } = feed;
+  const { loadMore, restoredScroll, rememberScroll } = feed;
+
+  // Back from a place: the same tiles, at the same place in the list.
+  useLayoutEffect(() => {
+    if (restoredScroll != null) window.scrollTo(0, restoredScroll);
+    return () => rememberScroll(window.scrollY);
+  }, [restoredScroll, rememberScroll]);
 
   // Infinite scroll: the next page loads as the end of the grid comes near.
   useEffect(() => {
@@ -77,7 +56,7 @@ export default function DiscoverFeed({ api, city, cityName, category, savedHotsp
         <p className="muted feed-empty">Nothing here yet. Try another category, or search.</p>
       )}
       <ul className="feed-grid">
-        {feed.tiles.map((tile) => <FeedTile key={tile.place_id ?? tile.google_place_id ?? tile.name} tile={tile} onOpen={setOpen} />)}
+        {feed.tiles.map((tile) => <FeedTile key={placeKey(tile)} tile={tile} />)}
         {feed.loading && [0, 1, 2, 3, 4, 5].map((i) => <li key={`s${i}`} className="feed-tile skeleton" aria-hidden="true" />)}
       </ul>
       <div ref={sentinel} className="feed-end">
@@ -85,14 +64,6 @@ export default function DiscoverFeed({ api, city, cityName, category, savedHotsp
           : feed.loading && feed.tiles.length > 0 ? <LoaderCircle size={20} className="spinner" aria-label="Loading more places" />
             : !feed.done && <button type="button" className="btn btn--outline" onClick={loadMore}>Show more</button>}
       </div>
-      {open && (
-        <PlaceSheet
-          place={open}
-          isSaved={savedHotspots.some((h) => isSameFavourite(h, open))}
-          onToggleSave={onToggleSave}
-          onClose={() => setOpen(null)}
-        />
-      )}
     </section>
   );
 }

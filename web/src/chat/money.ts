@@ -88,6 +88,7 @@ export function closeToBudget(t: Total, budget: number | null | undefined, curre
 
 const BASES: Record<string, string> = {
   fee_table: 'the entry fee',
+  venue_menu: "the venue's own menu",
   google_price_range: "Google's price range",
   google_price_level: "Google's price level",
   category_band: 'what this kind of place usually costs',

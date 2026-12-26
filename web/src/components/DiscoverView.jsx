@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { Search, LoaderCircle, Info, X } from 'lucide-react';
 import DiscoverFeed from './DiscoverFeed';
 import { FEED_CATEGORIES } from '../lib/feed';
@@ -28,7 +29,10 @@ export default function DiscoverView({ api, city, searchQuery, setSearchQuery, o
   const box = useRef(null);
   const cityName = cityBySlug(useCities(), city)?.name;
   const isDemo = places.length > 0 && places.every((p) => p.demo || isDemoPlaceId(p.google_place_id));
-  const [category, setCategory] = useState(null);
+  // The chip is in the address (?category=coffee), so Back from a place returns to it.
+  const [params, setParams] = useSearchParams();
+  const category = FEED_CATEGORIES.some((c) => c.key === params.get('category')) ? params.get('category') : null;
+  const setCategory = (key) => setParams(key ? { category: key } : {}, { replace: true });
   const [searching, setSearching] = useState(Boolean(searchQuery) || places.length > 0);
   const showResults = searching && (searchLoading || searchError || places.length > 0);
   const closeSearch = () => { setSearching(false); onClearSearch(); };
@@ -82,8 +86,7 @@ export default function DiscoverView({ api, city, searchQuery, setSearchQuery, o
       </form>}
 
       {!showResults ? (
-        <DiscoverFeed key={`${city}:${category ?? ''}`} api={api} city={city} cityName={cityName} category={category}
-          savedHotspots={savedHotspots} onToggleSave={onToggleSave} />
+        <DiscoverFeed key={`${city}:${category ?? ''}`} api={api} city={city} cityName={cityName} category={category} />
       ) : searchLoading ? (
         <div className="grid" aria-busy="true">
           {[0, 1, 2].map((i) => <SkeletonCard key={i} />)}
