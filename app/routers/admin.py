@@ -6,7 +6,7 @@ audit log. Every admin write leaves an audit_log row. Rate limits are
 tighter than the rest of the API.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, or_
@@ -18,7 +18,8 @@ from app.core.security import effective_role, require_admin, require_moderator
 from app.models.city_request import CityRequest
 from app.models.user import User
 from app.schemas.admin import AdminUser, AuditEntry, CityDemand, RoleChange
-from app.services import admin_stats, audit, breaker
+from app.schemas.report import ModeratedUser, ModerationNote, QueueItem, QueueReport, ReportAction, ReportActionResult
+from app.services import admin_stats, audit, breaker, moderation
 from app.services.capacity import plans_today
 from app.services.quota import quota
 
@@ -128,3 +129,100 @@ def audit_log(
         )
         for r in rows
     ]
+
+
+# Moderation (#181): moderators and admins.
+
+
+@router.get("/reports", response_model=List[QueueItem])
+@limiter.limit(READ_LIMIT)
+def report_queue(
+    request: Request,
+    response: Response,
+    status_: Literal["open", "actioned", "dismissed"] = Query("open", alias="status"),
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_moderator),
+) -> List[QueueItem]:
+    """Reported items, most reported first, with their latest 20 reports each."""
+    items = moderation.queue(db, status=status_)
+    ids = {r.reporter_id for i in items for r in i.reports if r.reporter_id}
+    names = {u.id: u.username for u in db.query(User).filter(User.id.in_(ids)).all()} if ids else {}
+    return [
+        QueueItem(
+            target_type=i.target_type, target_id=i.target_id, label=i.label, hidden=i.hidden, exists=i.exists,
+            open_reports=i.open_reports, reasons=i.reasons, latest=i.latest,
+            reports=[
+                QueueReport(id=r.id, reporter_id=r.reporter_id, reporter=names.get(r.reporter_id), reason=r.reason,
+                            details=r.details, created_at=r.created_at)
+                for r in i.reports
+            ],
+        )
+        for i in items
+    ]
+
+
+@router.post("/reports/resolve", response_model=ReportActionResult)
+@limiter.limit(WRITE_LIMIT)
+def resolve_reports(
+    request: Request,
+    response: Response,
+    body: ReportAction,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_moderator),
+) -> ReportActionResult:
+    """Hide, unhide, delete or dismiss an item, closing its open reports."""
+    if body.target_type not in moderation.TARGETS:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Unknown item type")
+    try:
+        closed = moderation.resolve(db, actor, body.target_type, body.target_id, body.action)
+    except moderation.TargetNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That item no longer exists; dismiss its reports instead")
+    except moderation.ActionNotAllowed as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return ReportActionResult(target_type=body.target_type, target_id=body.target_id, action=body.action, reports_closed=closed)
+
+
+def _moderated(user: User) -> ModeratedUser:
+    return ModeratedUser(id=user.id, username=user.username, warnings=user.warnings or 0, banned=user.banned_at is not None,
+                         ban_reason=user.ban_reason, banned_at=user.banned_at)
+
+
+def _account_to_moderate(db: Session, actor: User, user_id: int) -> User:
+    target = db.get(User, user_id)
+    if target is None or target.is_guest:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such account")
+    if not moderation.can_act_on(actor, target):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can't moderate this account")
+    return target
+
+
+@router.get("/users/{user_id}/moderation", response_model=ModeratedUser)
+@limiter.limit(READ_LIMIT)
+def moderation_status(request: Request, response: Response, user_id: int, db: Session = Depends(get_db),
+                      actor: User = Depends(require_moderator)) -> ModeratedUser:
+    target = db.get(User, user_id)
+    if target is None or target.is_guest:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such account")
+    return _moderated(target)
+
+
+@router.post("/users/{user_id}/warn", response_model=ModeratedUser)
+@limiter.limit(WRITE_LIMIT)
+def warn_user(request: Request, response: Response, user_id: int, body: ModerationNote, db: Session = Depends(get_db),
+              actor: User = Depends(require_moderator)) -> ModeratedUser:
+    return _moderated(moderation.warn(db, actor, _account_to_moderate(db, actor, user_id), body.reason.strip()))
+
+
+@router.post("/users/{user_id}/ban", response_model=ModeratedUser)
+@limiter.limit(WRITE_LIMIT)
+def ban_user(request: Request, response: Response, user_id: int, body: ModerationNote, db: Session = Depends(get_db),
+             actor: User = Depends(require_moderator)) -> ModeratedUser:
+    """A banned account can still sign in, see its own data and delete itself, but can't post, report or upload."""
+    return _moderated(moderation.ban(db, actor, _account_to_moderate(db, actor, user_id), body.reason.strip()))
+
+
+@router.delete("/users/{user_id}/ban", response_model=ModeratedUser)
+@limiter.limit(WRITE_LIMIT)
+def unban_user(request: Request, response: Response, user_id: int, db: Session = Depends(get_db),
+               actor: User = Depends(require_moderator)) -> ModeratedUser:
+    return _moderated(moderation.unban(db, actor, _account_to_moderate(db, actor, user_id)))

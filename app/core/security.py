@@ -139,6 +139,25 @@ async def require_account(actor: User = Depends(get_actor)) -> User:
     return actor
 
 
+class Banned(HTTPException):
+    """403 for a banned account trying to post, report or upload (#181)."""
+
+    def __init__(self):
+        super().__init__(status_code=status.HTTP_403_FORBIDDEN,
+                         detail="Your account can't post or report right now. Contact us if you think this is a mistake.")
+
+
+async def require_can_post(actor: User = Depends(require_account)) -> User:
+    """
+    Accounts that aren't banned (#181): every route that lets people put
+    something in front of others (reports now; experiences, photos and
+    questions as they land) depends on this.
+    """
+    if actor.banned_at is not None:
+        raise Banned()
+    return actor
+
+
 # Who may use /admin (#176), lowest first: each role can do what the ones before it can.
 ROLES = ("user", "moderator", "admin")
 

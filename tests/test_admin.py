@@ -15,7 +15,13 @@ from tests.test_chats import guest_headers
 API = "/api/v1"
 
 # A valid request for every admin route, so a 403 can't hide behind a 422.
-SAMPLE_BODIES = {"/admin/users/{user_id}/role": {"role": "moderator"}}
+# A body may depend on the target's id.
+SAMPLE_BODIES = {
+    "/admin/users/{user_id}/role": {"role": "moderator"},
+    "/admin/users/{user_id}/warn": {"reason": "Spam in captions"},
+    "/admin/users/{user_id}/ban": {"reason": "Repeated spam"},
+    "/admin/reports/resolve": lambda target_id: {"target_type": "place", "target_id": str(target_id), "action": "dismiss"},
+}
 ADMIN_ROUTES = [
     (method, route.path)
     for route in admin_router.routes
@@ -27,7 +33,10 @@ WRITE_ROUTES = [(m, p) for m, p in ADMIN_ROUTES if m != "GET"]
 
 def call(client, method, path, headers=None, target_id=1):
     url = API + re.sub(r"\{[^}]+\}", str(target_id), path)
-    return client.request(method, url, headers=headers or {}, json=SAMPLE_BODIES.get(path))
+    body = SAMPLE_BODIES.get(path)
+    if method == "DELETE":
+        body = None
+    return client.request(method, url, headers=headers or {}, json=body(target_id) if callable(body) else body)
 
 
 def account(client, name):
@@ -60,6 +69,9 @@ def test_every_admin_write_leaves_an_audit_row(client, db_session, method, path)
     set_role(db_session, "boss", "admin")
     account(client, "other")
     target = db_session.query(User).filter_by(username="other").one()
+    if (method, path) == ("DELETE", "/admin/users/{user_id}/ban"):
+        target.banned_at = target.created_at  # lifting a ban needs one to lift
+        db_session.commit()
 
     resp = call(client, method, path, admin, target_id=target.id)
 

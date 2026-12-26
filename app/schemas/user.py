@@ -27,6 +27,7 @@ class UserResponse(BaseModel):
     email: Optional[EmailStr] = None
     is_guest: bool = False
     role: Literal["user", "moderator", "admin"] = "user"  # who may use /admin (#176)
+    banned: bool = False  # can't post or report (#181)
     created_at: datetime
 
     model_config = {"from_attributes": True}

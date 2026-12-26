@@ -91,3 +91,11 @@ _Avoid_: Registered user, member
 **Demo data**:
 Built-in sample Places and Plans shown when the app has no API keys, always labelled as such.
 _Avoid_: Fallback data, mock data
+
+**Report**:
+Someone with an Account telling us an item is wrong or abusive: a Place now, and experiences, photos and questions later. One per person per item. Three open Reports from different people **hide** user content until a moderator looks; a Place only goes into the queue. In code: `reports` table, `POST /reports`.
+_Avoid_: Flag, complaint
+
+**Moderation queue**:
+Reported items in the admin portal, most reported first. A moderator hides, shows again, deletes or dismisses an item, which closes all its open Reports, and can warn or **ban** an Account. A banned Account can sign in and delete itself but can't post or report. Every action is in the audit log. In code: `/admin/reports`, `users.banned_at`.
+_Avoid_: Mod tools, review queue

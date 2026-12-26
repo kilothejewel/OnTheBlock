@@ -102,4 +102,36 @@ describe('a place page', () => {
     renderAt('/places/7');
     expect(await screen.findByText("We don't have a price for this place yet.")).toBeTruthy();
   });
+
+  it('reports a problem with a catalogue place', async () => {
+    const sent = [];
+    fakeApi(BASE);
+    const listed = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+      if (init.method === 'POST' && new URL(url).pathname.endsWith('/reports')) {
+        sent.push(JSON.parse(init.body));
+        return new Response(JSON.stringify({ id: 1, status: 'open', already_reported: false }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+      }
+      return listed(url, init);
+    }));
+    renderAt('/places/7');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Report a problem' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    expect(screen.getByRole('alert').textContent).toBe('Choose what the problem is.');
+    fireEvent.click(screen.getByRole('radio', { name: /Wrong or out-of-date details/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Anything we should know/ }), { target: { value: 'Closed on Mondays now' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+
+    expect(await screen.findByText('Thanks for telling us. A moderator will look at it.')).toBeTruthy();
+    expect(sent).toEqual([{ target_type: 'place', target_id: '7', reason: 'wrong_info', details: 'Closed on Mondays now' }]);
+  });
+
+  it('offers no report on a Demo place', async () => {
+    fakeApi({ ...BASE, 'GET /places/mock_cape-town_8': [200, { ...GARDEN, key: 'mock_cape-town_8', place_id: null, demo: true }] });
+    renderAt('/places/mock_cape-town_8');
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Report a problem' })).toBeNull();
+  });
 });
+
