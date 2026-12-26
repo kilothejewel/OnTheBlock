@@ -1243,3 +1243,25 @@ a.sr-only:focus {
 .admin-state--open { color: var(--danger); }
 .admin-state--half_open { color: var(--warning); }
 .admin-muted { color: var(--text-2); }
+
+/* Reports (#181): the place page's Report a problem and the admin queue */
+.report-problem__open { align-self: flex-start; color: var(--text-2); font-size: 14px; }
+.report-problem { display: grid; gap: 14px; padding: 16px; }
+.report-problem__reasons { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.report-problem__reasons legend { font-weight: 600; margin-bottom: 4px; }
+.report-problem__reason { display: flex; gap: 10px; align-items: flex-start; min-height: 32px; cursor: pointer; }
+.report-problem__reason input { margin-top: 3px; accent-color: var(--accent); }
+.report-problem__details { display: grid; gap: 6px; }
+.report-problem__details textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 8px); background: var(--surface); color: var(--text); resize: vertical; }
+.report-problem__buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.report-problem__done { display: flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 14px; margin: 0; }
+.admin-queues { margin-bottom: 16px; }
+.admin-reports { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.admin-report { padding: 16px; display: grid; gap: 12px; }
+.admin-report__head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.admin-report__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.admin-report__list > li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 10px; border-top: 1px solid var(--border); }
+.admin-report__details { flex-basis: 100%; margin: 0; color: var(--text-2); }
+.admin-report__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-moderate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex-basis: 100%; }
+.admin-moderate .input { flex: 1 1 200px; min-height: 32px; }

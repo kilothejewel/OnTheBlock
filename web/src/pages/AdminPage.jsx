@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, useParams } from 'react-router';
+import { Link, NavLink, useParams } from 'react-router';
 import { RetryPanel } from '../components/Feedback';
 import { NotFoundPage } from './Pages';
 import { useSession, useToast } from '../state/contexts';
@@ -10,7 +10,7 @@ import { useSession, useToast } from '../state/contexts';
 
 const SECTIONS = [
   { slug: '', label: 'Dashboard', role: 'moderator' },
-  { slug: 'moderation', label: 'Moderation', soon: true },
+  { slug: 'moderation', label: 'Moderation', role: 'moderator' },
   { slug: 'places', label: 'Places', soon: true },
   { slug: 'trending', label: 'Trending', soon: true },
   { slug: 'cities', label: 'Cities', soon: true },
@@ -95,6 +95,144 @@ function Dashboard() {
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+const REASON_LABELS = {
+  spam: 'Spam', offensive: 'Offensive', harassment: 'Harassment', wrong_info: 'Wrong details', unsafe: 'Unsafe', other: 'Other',
+};
+const QUEUES = [
+  { key: 'open', label: 'Open' },
+  { key: 'actioned', label: 'Actioned' },
+  { key: 'dismissed', label: 'Dismissed' },
+];
+
+function ModerateAccount({ userId, name }) {
+  const { api } = useSession();
+  const { reportError, notify } = useToast();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function act(kind) {
+    if (reason.trim().length < 3) {
+      notify('Add a short reason first.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await api(`/admin/users/${userId}/${kind}`, { method: 'POST', body: { reason: reason.trim() } });
+      notify(kind === 'ban' ? `${name} is banned` : `${name} warned (${result.warnings} so far)`, 'success');
+      setOpen(false);
+      setReason('');
+    } catch (err) {
+      reportError(err, kind === 'ban' ? "Couldn't ban this account." : "Couldn't warn this account.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) return <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(true)}>Warn or ban {name}</button>;
+  return (
+    <div className="admin-moderate">
+      <label className="sr-only" htmlFor={`mod-reason-${userId}`}>Reason for {name}</label>
+      <input id={`mod-reason-${userId}`} className="input" value={reason} maxLength={300} placeholder="Reason (they won't see it yet)"
+        onChange={(e) => setReason(e.target.value)} />
+      <button type="button" className="btn btn--outline btn--sm" disabled={busy} onClick={() => act('warn')}>Warn</button>
+      <button type="button" className="btn btn--danger btn--sm" disabled={busy} onClick={() => act('ban')}>Ban</button>
+      <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+    </div>
+  );
+}
+
+function itemLink(item) {
+  if (!item.exists) return <span className="admin-muted">{item.target_type} {item.target_id} (gone)</span>;
+  if (item.target_type === 'place') return <Link to={`/places/${item.target_id}`}>{item.label}</Link>;
+  return item.label;
+}
+
+// The moderation queue (#181): reported items, most reported first. Acting on
+// an item closes all its open reports; every action is in the audit log.
+function Moderation() {
+  const { api } = useSession();
+  const { reportError, notify } = useToast();
+  const [queue, setQueue] = useState('open');
+  const [busy, setBusy] = useState(null);
+  const { data, error, retry, setData } = useLoad(() => api(`/admin/reports?status=${queue}`), [queue]);
+
+  async function resolve(item, action) {
+    const id = `${item.target_type}:${item.target_id}`;
+    setBusy(id);
+    try {
+      const result = await api('/admin/reports/resolve', {
+        method: 'POST', body: { target_type: item.target_type, target_id: item.target_id, action },
+      });
+      setData(data.filter((i) => `${i.target_type}:${i.target_id}` !== id));
+      const done = { hide: 'Hidden', unhide: 'Shown again', delete: 'Deleted', dismiss: 'Dismissed' }[action];
+      notify(`${done}. ${result.reports_closed} report${result.reports_closed === 1 ? '' : 's'} closed.`, 'success');
+    } catch (err) {
+      reportError(err, "Couldn't update this item.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <div className="chip-row admin-queues" role="group" aria-label="Which reports">
+        {QUEUES.map((q) => (
+          <button key={q.key} type="button" className="chip" aria-pressed={queue === q.key}
+            onClick={() => setQueue(q.key)}>{q.label}</button>
+        ))}
+      </div>
+      {error ? <RetryPanel message="Couldn't load the reports." onRetry={retry} /> : !data ? <p className="admin-loading">Loading…</p> : data.length === 0 ? (
+        <p className="admin-muted">{queue === 'open' ? 'Nothing to review. Reports appear here as people send them.' : 'Nothing here yet.'}</p>
+      ) : (
+        <ul className="admin-reports">
+          {data.map((item) => {
+            const id = `${item.target_type}:${item.target_id}`;
+            return (
+              <li key={id} className="card admin-report">
+                <div className="admin-report__head">
+                  <strong>{itemLink(item)}</strong>
+                  <span className="tag">{item.target_type}</span>
+                  {item.hidden && <span className="badge badge--closed">Hidden</span>}
+                  <span className="admin-muted">
+                    {item.open_reports} report{item.open_reports === 1 ? '' : 's'} ·{' '}
+                    {Object.entries(item.reasons).map(([k, n]) => `${REASON_LABELS[k] || k} ${n}`).join(', ')}
+                  </span>
+                </div>
+                <ul className="admin-report__list">
+                  {item.reports.map((r) => (
+                    <li key={r.id}>
+                      <span>{r.reporter || 'Deleted account'}</span>
+                      <span className="tag">{REASON_LABELS[r.reason] || r.reason}</span>
+                      <span className="admin-muted">{new Date(`${r.created_at}Z`).toLocaleString('en-ZA')}</span>
+                      {r.details && <p className="admin-report__details">{r.details}</p>}
+                      {queue === 'open' && r.reporter_id && <ModerateAccount userId={r.reporter_id} name={r.reporter} />}
+                    </li>
+                  ))}
+                </ul>
+                {queue === 'open' && (
+                  <div className="admin-report__actions">
+                    {item.exists && !item.hidden && (
+                      <button type="button" className="btn btn--outline btn--sm" disabled={busy === id} onClick={() => resolve(item, 'hide')}>Hide</button>
+                    )}
+                    {item.exists && item.hidden && (
+                      <button type="button" className="btn btn--outline btn--sm" disabled={busy === id} onClick={() => resolve(item, 'unhide')}>Show again</button>
+                    )}
+                    {item.exists && item.target_type !== 'place' && (
+                      <button type="button" className="btn btn--danger btn--sm" disabled={busy === id} onClick={() => resolve(item, 'delete')}>Delete</button>
+                    )}
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={busy === id} onClick={() => resolve(item, 'dismiss')}>Dismiss</button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }
@@ -198,7 +336,7 @@ function AuditLog() {
   );
 }
 
-const VIEWS = { '': Dashboard, 'city-requests': CityRequests, users: Users, audit: AuditLog };
+const VIEWS = { '': Dashboard, moderation: Moderation, 'city-requests': CityRequests, users: Users, audit: AuditLog };
 
 export default function AdminPage() {
   const { section = '' } = useParams();

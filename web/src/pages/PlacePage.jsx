@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Clock, Globe, Heart, Info, LoaderCircle, MapPin, MapPinOff, Navigation, Phone, Sparkles, Star } from 'lucide-react';
 import PlaceArt from '../components/PlaceArt';
 import GoogleAttribution from '../components/GoogleAttribution';
+import ReportProblem from '../components/ReportProblem';
 import { EmptyState, RetryPanel } from '../components/Feedback';
 import { basisLabel, range } from '../chat/money';
 import { prettyType } from '../lib/places';
@@ -182,6 +183,11 @@ export default function PlacePage() {
       </div>
 
       <LiveCheck key={place.key} placeKey={place.key} />
+
+      {/* Demo places aren't stored, so there's nothing to report. */}
+      {!place.demo && place.place_id != null && (
+        <ReportProblem key={place.key} targetType="place" targetId={place.place_id} name={place.name} />
+      )}
     </article>
   );
 }

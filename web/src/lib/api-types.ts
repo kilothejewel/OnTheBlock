@@ -124,6 +124,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Queue
+         * @description Reported items, most reported first, with their latest 20 reports each.
+         */
+        get: operations["report_queue_api_v1_admin_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Reports
+         * @description Hide, unhide, delete or dismiss an item, closing its open reports.
+         */
+        post: operations["resolve_reports_api_v1_admin_reports_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Moderation Status */
+        get: operations["moderation_status_api_v1_admin_users__user_id__moderation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/warn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Warn User */
+        post: operations["warn_user_api_v1_admin_users__user_id__warn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/ban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ban User
+         * @description A banned account can still sign in, see its own data and delete itself, but can't post, report or upload.
+         */
+        post: operations["ban_user_api_v1_admin_users__user_id__ban_post"];
+        /** Unban User */
+        delete: operations["unban_user_api_v1_admin_users__user_id__ban_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -696,6 +791,23 @@ export interface paths {
         get: operations["get_place_live_api_v1_places__key__live_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Report */
+        post: operations["create_report_api_v1_reports_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1545,6 +1657,26 @@ export interface components {
             chip?: components["schemas"]["ChipIn"] | null;
             action?: components["schemas"]["ActionIn"] | null;
         };
+        /** ModeratedUser */
+        ModeratedUser: {
+            /** Id */
+            id: number;
+            /** Username */
+            username?: string | null;
+            /** Warnings */
+            warnings: number;
+            /** Banned */
+            banned: boolean;
+            /** Ban Reason */
+            ban_reason?: string | null;
+            /** Banned At */
+            banned_at?: string | null;
+        };
+        /** ModerationNote */
+        ModerationNote: {
+            /** Reason */
+            reason: string;
+        };
         /**
          * PlaceDetails
          * @description What a saved Plan or place shows for a place ID (#29). From Google when
@@ -1822,10 +1954,109 @@ export interface components {
              */
             created_at: string;
         };
+        /** QueueItem */
+        QueueItem: {
+            /** Target Type */
+            target_type: string;
+            /** Target Id */
+            target_id: string;
+            /** Label */
+            label?: string | null;
+            /** Hidden */
+            hidden?: boolean | null;
+            /** Exists */
+            exists: boolean;
+            /** Open Reports */
+            open_reports: number;
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            /**
+             * Latest
+             * Format: date-time
+             */
+            latest: string;
+            /** Reports */
+            reports: components["schemas"]["QueueReport"][];
+        };
+        /** QueueReport */
+        QueueReport: {
+            /** Id */
+            id: number;
+            /** Reporter Id */
+            reporter_id?: number | null;
+            /** Reporter */
+            reporter?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "spam" | "offensive" | "harassment" | "wrong_info" | "unsafe" | "other";
+            /** Details */
+            details?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** ReportAction */
+        ReportAction: {
+            /** Target Type */
+            target_type: string;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "hide" | "unhide" | "delete" | "dismiss";
+        };
+        /** ReportActionResult */
+        ReportActionResult: {
+            /** Target Type */
+            target_type: string;
+            /** Target Id */
+            target_id: string;
+            /** Action */
+            action: string;
+            /** Reports Closed */
+            reports_closed: number;
+        };
+        /** ReportCreate */
+        ReportCreate: {
+            /** Target Type */
+            target_type: string;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "spam" | "offensive" | "harassment" | "wrong_info" | "unsafe" | "other";
+            /** Details */
+            details?: string | null;
+        };
+        /** ReportReceipt */
+        ReportReceipt: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "actioned" | "dismissed";
+            /**
+             * Already Reported
+             * @default false
+             */
+            already_reported?: boolean;
         };
         /** RevertIn */
         RevertIn: {
@@ -2114,6 +2345,11 @@ export interface components {
              */
             role?: "user" | "moderator" | "admin";
             /**
+             * Banned
+             * @default false
+             */
+            banned?: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -2291,6 +2527,202 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_queue_api_v1_admin_reports_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "actioned" | "dismissed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_reports_api_v1_admin_reports_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moderation_status_api_v1_admin_users__user_id__moderation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratedUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    warn_user_api_v1_admin_users__user_id__warn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratedUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ban_user_api_v1_admin_users__user_id__ban_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratedUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unban_user_api_v1_admin_users__user_id__ban_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratedUser"];
                 };
             };
             /** @description Validation Error */
@@ -3351,6 +3783,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceLive"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_report_api_v1_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReceipt"];
                 };
             };
             /** @description Validation Error */

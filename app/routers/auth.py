@@ -164,7 +164,9 @@ async def create_guest_session(request: Request, body: Optional[GuestRequest] = 
 @router.get("/me", response_model=UserResponse)
 def read_current_user(current_user: User = Depends(get_actor)) -> UserResponse:
     """Return the signed-in user's profile, or a guest's (no email or username), with their role."""
-    return UserResponse.model_validate(current_user).model_copy(update={"role": effective_role(current_user)})
+    return UserResponse.model_validate(current_user).model_copy(
+        update={"role": effective_role(current_user), "banned": current_user.banned_at is not None}
+    )
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

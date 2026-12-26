@@ -100,4 +100,52 @@ describe('Admin portal', () => {
     open('/admin/nope');
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
   });
+
+  it('lists reported items and hides one, closing its reports', async () => {
+    const QUEUE = [{
+      target_type: 'place', target_id: '7', label: 'Truth Coffee Roasting', hidden: false, exists: true, open_reports: 2,
+      reasons: { wrong_info: 2 }, latest: '2026-12-26T01:00:00',
+      reports: [
+        { id: 2, reporter_id: 5, reporter: 'ann', reason: 'wrong_info', details: 'Closed for renovations', created_at: '2026-12-26T01:00:00' },
+        { id: 1, reporter_id: null, reporter: null, reason: 'wrong_info', details: null, created_at: '2026-12-25T09:00:00' },
+      ],
+    }];
+    const calls = fakeApi({
+      ...BASE, 'GET /auth/me': me('moderator'),
+      'GET /admin/reports': [200, QUEUE],
+      'POST /admin/reports/resolve': [200, { target_type: 'place', target_id: '7', action: 'hide', reports_closed: 2 }],
+    });
+    open('/admin/moderation');
+
+    const item = (await screen.findByRole('link', { name: 'Truth Coffee Roasting' })).closest('li');
+    expect(within(item).getByText('Closed for renovations')).toBeTruthy();
+    expect(within(item).getByText('Deleted account')).toBeTruthy();
+    expect(within(item).queryByRole('button', { name: 'Delete' })).toBeNull(); // places are hidden, never deleted
+    fireEvent.click(within(item).getByRole('button', { name: 'Hide' }));
+
+    expect(await screen.findByText('Hidden. 2 reports closed.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Truth Coffee Roasting' })).toBeNull();
+    expect(calls.find((c) => c.key === 'POST /admin/reports/resolve').body).toEqual({ target_type: 'place', target_id: '7', action: 'hide' });
+    expect(calls.find((c) => c.key === 'GET /admin/reports').search).toBe('?status=open');
+  });
+
+  it('bans a reporter with a reason', async () => {
+    const QUEUE = [{
+      target_type: 'place', target_id: '7', label: 'Truth Coffee Roasting', hidden: false, exists: true, open_reports: 1,
+      reasons: { spam: 1 }, latest: '2026-12-26T01:00:00',
+      reports: [{ id: 2, reporter_id: 5, reporter: 'ann', reason: 'spam', details: 'buy followers', created_at: '2026-12-26T01:00:00' }],
+    }];
+    const calls = fakeApi({
+      ...BASE, 'GET /auth/me': me('moderator'), 'GET /admin/reports': [200, QUEUE],
+      'POST /admin/users/5/ban': [200, { id: 5, username: 'ann', warnings: 0, banned: true, ban_reason: 'Spam reports', banned_at: '2026-12-26T02:00:00' }],
+    });
+    open('/admin/moderation');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Warn or ban ann' }));
+    fireEvent.change(screen.getByLabelText('Reason for ann'), { target: { value: 'Spam reports' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ban' }));
+
+    expect(await screen.findByText('ann is banned')).toBeTruthy();
+    expect(calls.find((c) => c.key === 'POST /admin/users/5/ban').body).toEqual({ reason: 'Spam reports' });
+  });
 });
