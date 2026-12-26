@@ -99,3 +99,7 @@ _Avoid_: Flag, complaint
 **Moderation queue**:
 Reported items in the admin portal, most reported first. A moderator hides, shows again, deletes or dismisses an item, which closes all its open Reports, and can warn or **ban** an Account. A banned Account can sign in and delete itself but can't post or report. Every action is in the audit log. In code: `/admin/reports`, `users.banned_at`.
 _Avoid_: Mod tools, review queue
+
+**Team note**:
+A short fact our team has checked about a place, often written in the admin portal as the answer to a question chat couldn't answer. Chat uses it as evidence the next time someone asks about that place, labelled "Our team's notes". In code: `place_notes`, `/admin/questions/{id}/note`.
+_Avoid_: Admin comment, annotation

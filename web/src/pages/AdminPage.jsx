@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router';
 import { RetryPanel } from '../components/Feedback';
+import { useCities } from '../lib/cities';
 import { NotFoundPage } from './Pages';
 import { useSession, useToast } from '../state/contexts';
 
@@ -15,8 +16,8 @@ const SECTIONS = [
   { slug: 'trending', label: 'Trending', soon: true },
   { slug: 'cities', label: 'Cities', soon: true },
   { slug: 'city-requests', label: 'City requests', role: 'moderator' },
-  { slug: 'feedback', label: 'Feedback', soon: true },
-  { slug: 'questions', label: 'Questions', soon: true },
+  { slug: 'feedback', label: 'Feedback', role: 'moderator' },
+  { slug: 'questions', label: 'Questions', role: 'moderator' },
   { slug: 'users', label: 'Users', role: 'admin' },
   { slug: 'audit', label: 'Audit log', role: 'admin' },
 ];
@@ -336,7 +337,175 @@ function AuditLog() {
   );
 }
 
-const VIEWS = { '': Dashboard, moderation: Moderation, 'city-requests': CityRequests, users: Users, audit: AuditLog };
+// Unanswered questions and Plan feedback (#182) ------------------------------
+
+const FEEDBACK_REASONS = {
+  closed: 'Closed', too_expensive: 'Too expensive', unsafe: 'Felt unsafe', not_my_vibe: 'Not my vibe', too_far: 'Too far', other: 'Other',
+};
+const QUESTION_REASONS = { partial: 'Partly answered', no_evidence: 'No facts', rejected: 'Answer refused', system_trouble: 'System trouble' };
+const when = (iso) => new Date(`${iso}Z`).toLocaleString('en-ZA');
+const query = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString();
+
+function CityPick({ value, onChange }) {
+  const cities = useCities();
+  return (
+    <label className="admin-filter">
+      <span>City</span>
+      <select className="input admin-select" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">All cities</option>
+        {cities.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function PlaceFilter({ place, onClear }) {
+  if (!place) return null;
+  return (
+    <p className="admin-muted admin-filter-note">
+      Only {place.name}.{' '}
+      <button type="button" className="btn btn--ghost btn--sm" onClick={onClear}>Show all places</button>
+    </p>
+  );
+}
+
+function AnswerQuestion({ question, onDone }) {
+  const { api } = useSession();
+  const { reportError, notify } = useToast();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function run(path, body, done) {
+    setBusy(true);
+    try {
+      await api(path, { method: 'POST', body });
+      notify(done, 'success');
+      onDone(question.id);
+    } catch (err) {
+      reportError(err, "Couldn't update this question.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="admin-answer">
+      {question.place_id != null ? (
+        <>
+          <label className="admin-answer__label" htmlFor={`note-${question.id}`}>Answer as a note on {question.place_name}</label>
+          <textarea id={`note-${question.id}`} className="input" rows={2} maxLength={500} value={text}
+            placeholder="A fact you've checked. Chat uses it the next time someone asks about this place."
+            onChange={(e) => setText(e.target.value)} />
+          <div className="admin-report__actions">
+            <button type="button" className="btn btn--primary btn--sm" disabled={busy || text.trim().length < 3}
+              onClick={() => run(`/admin/questions/${question.id}/note`, { text: text.trim() }, 'Note saved. Chat will use it from now on.')}>Save note</button>
+            <button type="button" className="btn btn--ghost btn--sm" disabled={busy}
+              onClick={() => run(`/admin/questions/${question.id}/dismiss`, undefined, 'Dismissed.')}>Dismiss</button>
+          </div>
+        </>
+      ) : (
+        <div className="admin-report__actions">
+          <span className="admin-muted">Not a place in our list, so there's nothing to add a note to.</span>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={busy}
+            onClick={() => run(`/admin/questions/${question.id}/dismiss`, undefined, 'Dismissed.')}>Dismiss</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Questions() {
+  const { api } = useSession();
+  const [status, setStatus] = useState('open');
+  const [city, setCity] = useState('');
+  const [place, setPlace] = useState(null);
+  const { data, error, retry, setData } = useLoad(
+    () => api(`/admin/questions?${query({ status, city, place_id: place?.id })}`), [status, city, place?.id]);
+  return (
+    <>
+      <p className="admin-muted">Questions chat couldn't fully answer. A note you save goes on the place and is used in the next answer about it.</p>
+      <div className="admin-filters">
+        <div className="chip-row" role="group" aria-label="Which questions">
+          {[['open', 'Open'], ['answered', 'Answered'], ['dismissed', 'Dismissed']].map(([key, label]) => (
+            <button key={key} type="button" className="chip" aria-pressed={status === key} onClick={() => setStatus(key)}>{label}</button>
+          ))}
+        </div>
+        <CityPick value={city} onChange={setCity} />
+      </div>
+      <PlaceFilter place={place} onClear={() => setPlace(null)} />
+      {error ? <RetryPanel message="Couldn't load the questions." onRetry={retry} /> : !data ? <p className="admin-loading">Loading…</p> : data.length === 0 ? (
+        <p className="admin-muted">{status === 'open' ? 'No open questions. They appear here when chat says it doesn\u2019t know.' : 'Nothing here yet.'}</p>
+      ) : (
+        <ul className="admin-reports">
+          {data.map((q) => (
+            <li key={q.id} className="card admin-report">
+              <div className="admin-report__head">
+                {q.place_id != null
+                  ? <button type="button" className="admin-link" onClick={() => setPlace({ id: q.place_id, name: q.place_name })}>{q.place_name}</button>
+                  : <strong>{q.place_name || 'No place'}</strong>}
+                <span className="tag">{QUESTION_REASONS[q.reason] || q.reason}</span>
+                <span className="admin-muted">{q.city} · {when(q.created_at)}</span>
+              </div>
+              <p className="admin-question">“{q.question}”</p>
+              {status === 'open' && <AnswerQuestion question={q} onDone={(id) => setData(data.filter((x) => x.id !== id))} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function FeedbackList() {
+  const { api } = useSession();
+  const [rating, setRating] = useState('down');
+  const [reason, setReason] = useState('');
+  const [city, setCity] = useState('');
+  const [place, setPlace] = useState(null);
+  const { data, error, retry } = useLoad(
+    () => api(`/admin/feedback?${query({ rating, reason, city, place_id: place?.id })}`), [rating, reason, city, place?.id]);
+  return (
+    <>
+      <p className="admin-muted">Thumbs up and down on Stops and Plans from the last 30 days. Felt-unsafe reports are also sent to the team straight away.</p>
+      <div className="admin-filters">
+        <div className="chip-row" role="group" aria-label="Which ratings">
+          {[['down', 'Thumbs down'], ['up', 'Thumbs up'], ['', 'All']].map(([key, label]) => (
+            <button key={label} type="button" className="chip" aria-pressed={rating === key} onClick={() => setRating(key)}>{label}</button>
+          ))}
+        </div>
+        <label className="admin-filter">
+          <span>Reason</span>
+          <select className="input admin-select" value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value="">Any reason</option>
+            {Object.entries(FEEDBACK_REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        <CityPick value={city} onChange={setCity} />
+      </div>
+      <PlaceFilter place={place} onClear={() => setPlace(null)} />
+      {error ? <RetryPanel message="Couldn't load the feedback." onRetry={retry} /> : !data ? <p className="admin-loading">Loading…</p> : data.length === 0 ? (
+        <p className="admin-muted">No feedback here yet.</p>
+      ) : (
+        <ul className="admin-reports">
+          {data.map((f) => (
+            <li key={f.id} className="card admin-report">
+              <div className="admin-report__head">
+                {f.place_id != null
+                  ? <button type="button" className="admin-link" onClick={() => setPlace({ id: f.place_id, name: f.place_name || f.stop_title })}>{f.place_name || f.stop_title}</button>
+                  : <strong>{f.stop ? f.stop_title || `Stop ${f.stop}` : 'Whole plan'}</strong>}
+                <span className="tag">{f.rating === 'down' ? 'Thumbs down' : 'Thumbs up'}</span>
+                {f.reasons.map((r) => <span key={r} className={`tag ${r === 'unsafe' ? 'badge badge--closed' : ''}`}>{FEEDBACK_REASONS[r] || r}</span>)}
+                <span className="admin-muted">{f.city} · {when(f.updated_at)}</span>
+              </div>
+              {f.note && <p className="admin-report__details">“{f.note}”</p>}
+              {f.trace_id && <p className="admin-muted admin-trace">Trace {f.trace_id}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+const VIEWS = { '': Dashboard, moderation: Moderation, 'city-requests': CityRequests, users: Users, audit: AuditLog,
+  questions: Questions, feedback: FeedbackList };
 
 export default function AdminPage() {
   const { section = '' } = useParams();

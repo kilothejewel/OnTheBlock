@@ -8,8 +8,8 @@ Answers about the places in a Plan (#169): only from facts we hold, and said so 
 The evidence pack: our catalogue row (name, kind of place, Area, website),
 the cost model's estimate for the Stop (#96), the Area's flags (#35), and the
 live Google check when one is allowed (#93: hours, rating, status, phone,
-website; used for this answer only, never stored), plus guide text once
-#123 lands. Each item has an id and a source label for the reply.
+website; used for this answer only, never stored), our team's notes on the
+place (#182), plus guide text once #123 lands. Each item has an id and a source label for the reply.
 
 The verifier (code) rejects an answer that cites nothing it was given, or
 states a number, time or amount that isn't in the evidence it cites, or names
@@ -47,6 +47,7 @@ class PlaceInPlan:
     cost: Optional[Cost] = None
     slot_kind: str = ""
     start_time: str = ""
+    notes: List[str] = field(default_factory=list)  # our team's curated notes on the place (#182)
 
 
 @dataclass
@@ -112,6 +113,8 @@ def evidence_for(item: PlaceInPlan, brief: Brief, live: Optional[LiveDetails] = 
             add("area", "Our Area notes", f"{area.name} is {walk}, and {night}.")
         if place.website:
             add("contact", "Our places list", f"Website: {place.website}", place.website)
+    for note in item.notes:
+        add("note", "Our team's notes", note)
     if item.cost is not None and item.cost.known:
         symbol = SYMBOLS.get(city.currency, "")
         amount = "free" if item.cost.max == 0 else (
@@ -183,7 +186,9 @@ async def answer(question: str, item: PlaceInPlan, evidence: Sequence[Evidence],
     if not result.answerable or not cited:
         fb = cant_say(item.name, links, slow=slow)
         return Answered(text=fb.text, answerable=False, evidence=cited, links=list(links), meta=result.meta, fallback=fb)
-    gaps = missing_topics(question, {e.topic for e in cited})
+    covered = {e.topic for e in cited}
+    # A team note (#182) was written to answer a question like this one, so it counts as the whole answer.
+    gaps = [] if "note" in covered else missing_topics(question, covered)
     if gaps:
         fb = partial(result.answer, gaps, links)
         return Answered(text=fb.text, answerable=True, evidence=cited, links=list(links), meta=result.meta, fallback=fb)

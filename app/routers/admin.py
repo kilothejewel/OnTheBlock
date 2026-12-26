@@ -15,11 +15,13 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import effective_role, require_admin, require_moderator
+from app.models.chat import Chat
 from app.models.city_request import CityRequest
 from app.models.user import User
 from app.schemas.admin import AdminUser, AuditEntry, CityDemand, RoleChange
+from app.schemas.curation import FeedbackRow, NoteIn, NoteOut, UnansweredOut
 from app.schemas.report import ModeratedUser, ModerationNote, QueueItem, QueueReport, ReportAction, ReportActionResult
-from app.services import admin_stats, audit, breaker, moderation
+from app.services import admin_stats, audit, breaker, curation, moderation
 from app.services.capacity import plans_today
 from app.services.quota import quota
 
@@ -226,3 +228,109 @@ def ban_user(request: Request, response: Response, user_id: int, body: Moderatio
 def unban_user(request: Request, response: Response, user_id: int, db: Session = Depends(get_db),
                actor: User = Depends(require_moderator)) -> ModeratedUser:
     return _moderated(moderation.unban(db, actor, _account_to_moderate(db, actor, user_id)))
+
+
+# Unanswered questions and feedback (#182) ------------------------------------
+
+def _question_out(row, city: str) -> UnansweredOut:
+    return UnansweredOut(id=row.id, city=city, place_id=row.place_id, place_name=row.place_name, question=row.question,
+                         reason=row.reason, status=row.status, created_at=row.created_at)
+
+
+def _note_out(note) -> NoteOut:
+    return NoteOut(id=note.id, place_id=note.place_id, text=note.text, author_id=note.author_id,
+                   question_id=note.question_id, created_at=note.created_at)
+
+
+@router.get("/questions", response_model=List[UnansweredOut])
+@limiter.limit(READ_LIMIT)
+def unanswered_questions(
+    request: Request,
+    response: Response,
+    status_: Literal["open", "answered", "dismissed"] = Query("open", alias="status"),
+    city: Optional[str] = Query(None, max_length=40),
+    place_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_moderator),
+) -> List[UnansweredOut]:
+    """Questions we couldn't fully answer (#170), newest first."""
+    return [_question_out(q, c) for q, c in curation.questions(db, status=status_, city=city, place_id=place_id)]
+
+
+@router.post("/questions/{question_id}/note", response_model=NoteOut)
+@limiter.limit(WRITE_LIMIT)
+def answer_question_as_note(request: Request, response: Response, question_id: int, body: NoteIn,
+                            db: Session = Depends(get_db), actor: User = Depends(require_moderator)) -> NoteOut:
+    """Answer as a note: it goes on the place and is used in the next answer about it."""
+    try:
+        return _note_out(curation.answer_as_note(db, actor, question_id, body.text))
+    except curation.NotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such question")
+    except curation.NoPlace:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail="This question isn't about a place in our list, so a note can't be added. Dismiss it instead.")
+
+
+@router.post("/questions/{question_id}/dismiss", response_model=UnansweredOut)
+@limiter.limit(WRITE_LIMIT)
+def dismiss_question(request: Request, response: Response, question_id: int, db: Session = Depends(get_db),
+                     actor: User = Depends(require_moderator)) -> UnansweredOut:
+    try:
+        row = curation.dismiss(db, actor, question_id)
+    except curation.NotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such question")
+    return _question_out(row, db.get(Chat, row.chat_id).city)
+
+
+@router.get("/places/{place_id}/notes", response_model=List[NoteOut])
+@limiter.limit(READ_LIMIT)
+def place_notes(request: Request, response: Response, place_id: int, db: Session = Depends(get_db),
+                actor: User = Depends(require_moderator)) -> List[NoteOut]:
+    return [_note_out(n) for n in curation.notes(db, place_id)]
+
+
+@router.post("/places/{place_id}/notes", response_model=NoteOut)
+@limiter.limit(WRITE_LIMIT)
+def add_place_note(request: Request, response: Response, place_id: int, body: NoteIn, db: Session = Depends(get_db),
+                   actor: User = Depends(require_moderator)) -> NoteOut:
+    try:
+        note = curation.add_note(db, actor, place_id, body.text)
+    except curation.NotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such place")
+    db.commit()
+    db.refresh(note)
+    return _note_out(note)
+
+
+@router.delete("/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(WRITE_LIMIT)
+def delete_place_note(request: Request, response: Response, note_id: int, db: Session = Depends(get_db),
+                      actor: User = Depends(require_moderator)) -> None:
+    try:
+        curation.delete_note(db, actor, note_id)
+    except curation.NotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such note")
+
+
+@router.get("/feedback", response_model=List[FeedbackRow])
+@limiter.limit(READ_LIMIT)
+def plan_feedback(
+    request: Request,
+    response: Response,
+    city: Optional[str] = Query(None, max_length=40),
+    place_id: Optional[int] = None,
+    rating: Optional[Literal["up", "down"]] = None,
+    reason: Optional[Literal["closed", "too_expensive", "unsafe", "not_my_vibe", "too_far", "other"]] = None,
+    days: int = Query(30, ge=1, le=365),
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_moderator),
+) -> List[FeedbackRow]:
+    """Plan and Stop feedback (#109), newest first."""
+    rows = curation.feedback(db, city=city, place_id=place_id, rating=rating, reason=reason, days=days)
+    names = curation.place_names(db, (r.catalogue_place_id for r, _ in rows))
+    return [
+        FeedbackRow(id=r.id, city=r.city, plan_version_id=r.plan_version_id, stop=r.stop_index or None, stop_title=title,
+                    place_id=r.catalogue_place_id, place_name=names.get(r.catalogue_place_id), rating=r.rating,
+                    reasons=r.reasons or [], note=r.note, trace_id=r.trace_id, updated_at=r.updated_at)
+        for r, title in rows
+    ]

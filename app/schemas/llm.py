@@ -123,7 +123,7 @@ class Evidence(BaseModel):
     """One fact we hold about a place, with where it's from (#169). The model may only answer from these."""
 
     id: str = Field(pattern=r"^e\d+$")
-    topic: Literal["about", "hours", "cost", "area", "rating", "contact", "guide"]
+    topic: Literal["about", "hours", "cost", "area", "rating", "contact", "guide", "note"]
     label: str  # the source, shown to the user: "Our places list", "Google Maps (today)", "Cost estimate", ...
     text: str = Field(max_length=800)
     url: Optional[str] = None

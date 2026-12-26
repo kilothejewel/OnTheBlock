@@ -91,6 +91,8 @@ class UnansweredQuestion(Base):
     question = Column(String(300), nullable=False)  # after redaction
     reason = Column(String(40), nullable=False)  # partial, no_evidence, rejected, system_trouble
     level = Column(Integer, nullable=False)
+    status = Column(String(10), nullable=False, default="open", server_default="open", index=True)  # open, answered, dismissed (#182)
+    resolved_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 

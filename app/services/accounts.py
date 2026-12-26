@@ -20,6 +20,7 @@ from app.models.audit_log import AuditLog
 from app.models.city_request import CityRequest
 from app.models.favourite import Favourite
 from app.models.feedback import PlanFeedback
+from app.models.place_note import PlaceNote
 from app.models.plan_quota import PlanQuotaUsage
 from app.models.refresh_token import RefreshToken
 from app.models.report import Report
@@ -28,6 +29,9 @@ from app.models.user import User
 
 def delete_account(db: Session, user: User) -> None:
     chat_ids = select(Chat.id).where(Chat.user_id == user.id)
+    question_ids = select(UnansweredQuestion.id).where(UnansweredQuestion.chat_id.in_(chat_ids))
+    db.execute(update(PlaceNote).where(PlaceNote.question_id.in_(question_ids)).values(question_id=None))
+    db.execute(update(PlaceNote).where(PlaceNote.author_id == user.id).values(author_id=None))
     db.execute(delete(UnansweredQuestion).where(UnansweredQuestion.chat_id.in_(chat_ids)))
     db.execute(delete(PlanTrace).where(PlanTrace.chat_id.in_(chat_ids)))
     db.execute(delete(PlanQuotaUsage).where(PlanQuotaUsage.user_id == user.id))

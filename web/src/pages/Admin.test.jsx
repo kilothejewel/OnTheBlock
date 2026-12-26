@@ -148,4 +148,44 @@ describe('Admin portal', () => {
     expect(await screen.findByText('ann is banned')).toBeTruthy();
     expect(calls.find((c) => c.key === 'POST /admin/users/5/ban').body).toEqual({ reason: 'Spam reports' });
   });
+
+  it('answers an unanswered question as a note on its place', async () => {
+    const calls = fakeApi({
+      ...BASE, 'GET /auth/me': me('moderator'),
+      'GET /admin/questions': [200, [
+        { id: 3, city: 'cape-town', place_id: 7, place_name: 'Truth Coffee Roasting', question: 'Is it kid friendly?', reason: 'no_evidence', status: 'open', created_at: '2026-12-26T01:00:00' },
+        { id: 4, city: 'cape-town', place_id: null, place_name: 'Somewhere', question: 'Any wifi?', reason: 'no_evidence', status: 'open', created_at: '2026-12-26T02:00:00' },
+      ]],
+      'POST /admin/questions/3/note': [200, { id: 1, place_id: 7, text: 'Yes, there is a kids corner.', created_at: '2026-12-26T03:00:00' }],
+    });
+    open('/admin/questions');
+
+    const item = (await screen.findByText('“Is it kid friendly?”')).closest('li');
+    const other = screen.getByText('“Any wifi?”').closest('li');
+    expect(within(other).queryByRole('button', { name: 'Save note' })).toBeNull(); // no place to put a note on
+    fireEvent.change(within(item).getByLabelText('Answer as a note on Truth Coffee Roasting'), { target: { value: 'Yes, there is a kids corner.' } });
+    fireEvent.click(within(item).getByRole('button', { name: 'Save note' }));
+
+    expect(await screen.findByText('Note saved. Chat will use it from now on.')).toBeTruthy();
+    expect(screen.queryByText('“Is it kid friendly?”')).toBeNull();
+    expect(calls.find((c) => c.key === 'POST /admin/questions/3/note').body).toEqual({ text: 'Yes, there is a kids corner.' });
+    expect(calls.find((c) => c.key === 'GET /admin/questions').search).toBe('?status=open');
+  });
+
+  it('lists thumbs-down feedback and filters it by place', async () => {
+    const ROW = { id: 9, city: 'cape-town', plan_version_id: 'p1', stop: 1, stop_title: 'Coffee at Truth', place_id: 7,
+      place_name: 'Truth Coffee Roasting', rating: 'down', reasons: ['unsafe'], note: 'Dark street', trace_id: 't1', updated_at: '2026-12-26T01:00:00' };
+    const calls = fakeApi({ ...BASE, 'GET /auth/me': me('moderator'), 'GET /admin/feedback': [200, [ROW]] });
+    open('/admin/feedback');
+
+    const item = (await screen.findByText('“Dark street”')).closest('li');
+    expect(within(item).getByText('Felt unsafe')).toBeTruthy();
+    expect(within(item).getByText('Trace t1')).toBeTruthy();
+    fireEvent.click(within(item).getByRole('button', { name: 'Truth Coffee Roasting' }));
+
+    expect(await screen.findByText(/Only Truth Coffee Roasting/)).toBeTruthy();
+    const searches = calls.filter((c) => c.key === 'GET /admin/feedback').map((c) => c.search);
+    expect(searches[0]).toBe('?rating=down');
+    expect(searches.at(-1)).toBe('?rating=down&place_id=7');
+  });
 });
