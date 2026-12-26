@@ -485,10 +485,17 @@ function PlanningProvider({ children }) {
     }
   }, [actorApi, city, reportError, searchQuery]);
 
+  // Back to the Discover feed: the search and its results go.
+  const clearSearch = useCallback(() => {
+    setSearchQuery('');
+    setPlaces([]);
+    setSearchError(null);
+  }, []);
+
   const value = useMemo(() => ({
     city, changeCity,
-    searchQuery, setSearchQuery, places, searchLoading, search, searchError,
-  }), [city, changeCity, searchQuery, places, searchLoading, search, searchError]);
+    searchQuery, setSearchQuery, places, searchLoading, search, searchError, clearSearch,
+  }), [city, changeCity, searchQuery, places, searchLoading, search, searchError, clearSearch]);
   return <PlanningContext.Provider value={value}>{children}</PlanningContext.Provider>;
 }
 

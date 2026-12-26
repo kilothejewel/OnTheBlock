@@ -1,10 +1,18 @@
-from typing import List
+from typing import List, Literal, Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.core.cities import CITIES, visible_cities
+from app.core.database import get_db
+from app.core.rate_limit import limiter
+from app.schemas.feed import Feed
+from app.services import feed as feed_service
 from app.services.areas import areas_for
+from app.services.places import places_service
+
+FeedCategoryKey = Literal[feed_service.CATEGORY_KEYS]  # type: ignore[valid-type]
 
 router = APIRouter(prefix="/cities", tags=["cities"])
 
@@ -61,3 +69,29 @@ def list_areas(slug: str) -> List[AreaOut]:
                 night_safe=a.night_safe, aliases=list(a.aliases), reviewed=a.reviewed)
         for a in areas_for(slug)
     ]
+
+
+@router.get("/{slug}/feed", response_model=Feed)
+@limiter.limit("60/minute")
+def city_feed(
+    request: Request,
+    response: Response,
+    slug: str,
+    category: Optional[FeedCategoryKey] = None,
+    cursor: Optional[str] = Query(None, max_length=200),
+    limit: int = Query(feed_service.PAGE, ge=1, le=feed_service.MAX_PAGE),
+    db: Session = Depends(get_db),
+) -> Feed:
+    """
+    The Discover feed (#190): the city's places as tiles, best first and mixed
+    across categories, a page at a time. Pass `next_cursor` back as `cursor` for
+    the next page. Hidden places never appear. No Google call; open to everyone.
+    Without a Google key it shows the city's Demo places (`demo: true`).
+    """
+    city = CITIES.get(slug)
+    if city is None or not city.visible:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="We don't plan in that city yet.")
+    try:
+        return feed_service.feed(db, city, category=category, cursor=cursor, limit=limit, demo=not places_service.live)
+    except feed_service.BadCursor as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))

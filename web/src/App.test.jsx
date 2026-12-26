@@ -117,7 +117,8 @@ describe('signed-out visitors', () => {
     expect(screen.getByRole('button', { name: /sign in/i })).toBeTruthy();
     // Nothing of an account's to load, no guest until needed. The chat's wake-up ping
     // (GET /health, #222) carries no account data, so it doesn't count here.
-    expect(calls.filter((c) => c !== 'GET /health')).toEqual(['GET /cities']);
+    // Discover's feed is open to everyone (#190), without a guest.
+    expect(calls.filter((c) => c !== 'GET /health' && c !== 'GET /cities/cape-town/feed')).toEqual(['GET /cities']);
   });
 
   it('see an empty History that points to the planner when they have no chats yet', async () => {
@@ -163,6 +164,7 @@ describe('signed-out visitors', () => {
       'GET /discover': [200, [{ place_id: 1, google_place_id: 'ChIJtruth0001', name: 'Truth Coffee', address: 'City Bowl, Cape Town', types: 'cafe', maps_url: 'https://www.google.com/maps/search/?api=1&query=Truth' }]],
     });
     await heading("What's good on the block?");
+    fireEvent.click(screen.getByRole('button', { name: 'Search places' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'coffee' } });
 
     fireEvent.submit(screen.getByRole('search'));

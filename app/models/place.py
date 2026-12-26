@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Column, Date, DateTime, Float, Index, Integer, String
+from sqlalchemy import JSON, Boolean, Column, Date, DateTime, Float, Index, Integer, String, false as sa_false
 
 from app.core.database import Base
 
@@ -35,6 +35,8 @@ class Place(Base):
     last_seen_release = Column(String(40), nullable=True)
     missed_releases = Column(Integer, nullable=False, default=0)  # deleted at 2 in a row
     last_missed_release = Column(String(40), nullable=True)
+    featured = Column(Boolean, nullable=False, default=False, server_default=sa_false())  # near the top of Discover (#190)
+    hidden = Column(Boolean, nullable=False, default=False, server_default=sa_false())  # never in Discover (#190)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     __table_args__ = (Index("ix_places_city_area", "city", "area_id"),)

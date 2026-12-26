@@ -1,6 +1,7 @@
-import { useRef } from 'react';
-import { Search, LoaderCircle, Info } from 'lucide-react';
-import PlaceArt from './PlaceArt';
+import { useRef, useState } from 'react';
+import { Search, LoaderCircle, Info, X } from 'lucide-react';
+import DiscoverFeed from './DiscoverFeed';
+import { FEED_CATEGORIES } from '../lib/feed';
 import PlaceCard from './PlaceCard';
 import { RetryPanel } from './Feedback';
 import { cityBySlug, useCities } from '../lib/cities';
@@ -21,13 +22,16 @@ function SkeletonCard() {
   );
 }
 
-// Quick starts on the empty Discover screen: tapping one searches for it.
-const DISCOVER_CATEGORIES = ['Beaches', 'Coffee', 'Food', 'Nature', 'Nightlife'];
-
-export default function DiscoverView({ city, searchQuery, setSearchQuery, onSearch, onPickCategory, searchLoading, searchError, onRetry, places, savedHotspots, onToggleSave }) {
+// Discover (#191): the city's places as a grid of tiles, narrowed by a category
+// chip; search sits behind the magnifying glass.
+export default function DiscoverView({ api, city, searchQuery, setSearchQuery, onSearch, onClearSearch, searchLoading, searchError, onRetry, places, savedHotspots, onToggleSave }) {
   const box = useRef(null);
   const cityName = cityBySlug(useCities(), city)?.name;
   const isDemo = places.length > 0 && places.every((p) => p.demo || isDemoPlaceId(p.google_place_id));
+  const [category, setCategory] = useState(null);
+  const [searching, setSearching] = useState(Boolean(searchQuery) || places.length > 0);
+  const showResults = searching && (searchLoading || searchError || places.length > 0);
+  const closeSearch = () => { setSearching(false); onClearSearch(); };
 
   return (
     <>
@@ -37,7 +41,22 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
         <p className="page-lede">Find cafés, bars, restaurants and things to do in {cityName}. Save the ones you like.</p>
       </section>
 
-      <form className="search-hero" onSubmit={onSearch} role="search">
+      <div className="feed-toolbar">
+        <div className="chip-row feed-chips" role="group" aria-label="Categories">
+          {[{ key: null, label: 'All' }, ...FEED_CATEGORIES].map((c) => (
+            <button key={c.key ?? 'all'} type="button" className="chip" aria-pressed={!searching && category === c.key}
+              onClick={() => { if (searching) closeSearch(); setCategory(c.key); }}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn btn--ghost btn--icon feed-toolbar__search" aria-expanded={searching} aria-controls="discover-search-form"
+          aria-label={searching ? 'Close search' : 'Search places'} onClick={() => (searching ? closeSearch() : setSearching(true))}>
+          {searching ? <X size={20} aria-hidden="true" /> : <Search size={20} aria-hidden="true" />}
+        </button>
+      </div>
+
+      {searching && <form id="discover-search-form" className="search-hero" onSubmit={onSearch} role="search">
         <label htmlFor="discover-search" className="sr-only">Search places</label>
         <div className="search-bar">
           <div className="input-group">
@@ -45,6 +64,7 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
             <input
               id="discover-search"
               ref={box}
+              autoFocus
               className="input"
               type="search"
               value={searchQuery}
@@ -59,26 +79,17 @@ export default function DiscoverView({ city, searchQuery, setSearchQuery, onSear
             {searchLoading ? 'Searching…' : 'Find places'}
           </button>
         </div>
-      </form>
+      </form>}
 
-      {searchLoading ? (
+      {!showResults ? (
+        <DiscoverFeed key={`${city}:${category ?? ''}`} api={api} city={city} cityName={cityName} category={category}
+          savedHotspots={savedHotspots} onToggleSave={onToggleSave} />
+      ) : searchLoading ? (
         <div className="grid" aria-busy="true">
           {[0, 1, 2].map((i) => <SkeletonCard key={i} />)}
         </div>
       ) : searchError ? (
         <RetryPanel message={searchError.message} onRetry={onRetry} busy={searchLoading} />
-      ) : places.length === 0 ? (
-        <section aria-labelledby="moods-title">
-          <h2 id="moods-title" className="section-title">What are you in the mood for in {cityName || 'the city'}?</h2>
-          <div className="moods" role="group" aria-label="Popular searches">
-            {DISCOVER_CATEGORIES.map((category) => (
-              <button key={category} type="button" className="mood" onClick={() => onPickCategory(category)}>
-                <PlaceArt text={category} />
-                <span className="mood__label">{category}</span>
-              </button>
-            ))}
-          </div>
-        </section>
       ) : (
         <>
           <div className="results-head">
