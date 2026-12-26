@@ -1278,3 +1278,14 @@ a.sr-only:focus {
 .feedback__why { margin-top: 8px; display: grid; gap: 8px; }
 .feedback__note .input { width: 100%; }
 .feedback__buttons { display: flex; gap: 8px; }
+
+/* Admin: questions and feedback (#182) */
+.admin-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-bottom: 16px; }
+.admin-filter { display: grid; gap: 4px; font-size: 0.8125rem; color: var(--text-2); }
+.admin-select { min-height: 40px; padding-block: 6px; width: auto; }
+.admin-filter-note { display: flex; align-items: center; gap: 8px; }
+.admin-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.admin-question { margin: 8px 0; font-size: 1rem; }
+.admin-answer { display: grid; gap: 8px; }
+.admin-answer__label { font-size: 0.8125rem; font-weight: 600; }
+.admin-trace { margin: 4px 0 0; font-size: 0.75rem; }

@@ -22,7 +22,8 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.chat import Chat
+from app.models.chat import Chat, UnansweredQuestion
+from app.models.place_note import PlaceNote
 from app.models.feedback import PlanFeedback
 from app.models.plan_quota import PlanQuotaUsage
 from app.models.user import User
@@ -55,6 +56,9 @@ def remove_idle_guests(db: Session, now: Optional[datetime] = None, limit: int =
     )
     for user in idle:
         db.query(PlanFeedback).filter(PlanFeedback.user_id == user.id).delete(synchronize_session=False)
+        asked = db.query(UnansweredQuestion.id).join(Chat, Chat.id == UnansweredQuestion.chat_id).filter(Chat.user_id == user.id)
+        db.query(PlaceNote).filter(PlaceNote.question_id.in_(asked.scalar_subquery())).update(
+            {"question_id": None}, synchronize_session=False)
         db.delete(user)
     db.commit()
     return len(idle)

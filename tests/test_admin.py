@@ -21,7 +21,26 @@ SAMPLE_BODIES = {
     "/admin/users/{user_id}/warn": {"reason": "Spam in captions"},
     "/admin/users/{user_id}/ban": {"reason": "Repeated spam"},
     "/admin/reports/resolve": lambda target_id: {"target_type": "place", "target_id": str(target_id), "action": "dismiss"},
+    "/admin/questions/{question_id}/note": {"text": "Yes, there's a play area by the entrance."},
+    "/admin/places/{place_id}/notes": {"text": "Cash only at the coffee cart."},
 }
+
+
+def curation_rows(client, db, target_id):
+    """A place, a question about it and a note on it, all with id target_id, for the #182 routes."""
+    from app.models.chat import Chat, UnansweredQuestion
+    from app.models.place import Place
+    from app.models.place_note import PlaceNote
+
+    chat_id = client.post(f"{API}/chats", json={"city": "cape-town"}, headers=guest_headers(client)).json()["id"]
+    db.add(Place(id=target_id, city="cape-town", name="Truth Coffee", lat=-33.9, lng=18.4, area_id="city-bowl",
+                 categories=["cafe"], interests=[], confidence=0.9))
+    db.flush()
+    db.add(UnansweredQuestion(id=target_id, chat_id=chat_id, place_id=target_id, place_name="Truth Coffee",
+                              question="Is it kid friendly?", reason="no_evidence", level=3))
+    db.add(PlaceNote(id=target_id, place_id=target_id, text="Busy on Saturdays."))
+    db.commit()
+    assert db.get(Chat, chat_id)
 ADMIN_ROUTES = [
     (method, route.path)
     for route in admin_router.routes
@@ -72,6 +91,8 @@ def test_every_admin_write_leaves_an_audit_row(client, db_session, method, path)
     if (method, path) == ("DELETE", "/admin/users/{user_id}/ban"):
         target.banned_at = target.created_at  # lifting a ban needs one to lift
         db_session.commit()
+    if "/questions/" in path or "/notes" in path:
+        curation_rows(client, db_session, target.id)
 
     resp = call(client, method, path, admin, target_id=target.id)
 

@@ -546,10 +546,32 @@ CANT_KNOW = ("menu", "dish", "vegan", "vegetarian", "halal", "kosher", "gluten",
              "dog", "pet", "wheelchair", "toilet")
 
 
+_STOP_WORDS = {"the", "and", "are", "can", "does", "for", "have", "how", "is", "it", "its", "there", "they", "this",
+               "what", "when", "where", "which", "who", "will", "with", "you", "your", "any", "get", "place"}
+
+
+def _stems(text: str) -> set:
+    """Content words cut to 4 letters, so "kids" meets "kid-friendly" and "vegetarian" meets "vegetarians"."""
+    return {w[:4] for w in re.findall(r"[a-z]+", text.lower()) if len(w) >= 3 and w not in _STOP_WORDS}
+
+
+def _matching_notes(question: str, evidence: Sequence[Evidence]) -> List[Evidence]:
+    """Our team's notes (#182) that share a content word with the question."""
+    wanted = _stems(question)
+    return [e for e in evidence if e.topic == "note" and wanted & _stems(e.text)]
+
+
 def rules_answer(question: str, place_name: str, evidence: Sequence[Evidence]) -> AnswerResult:
-    """No model: answer only from evidence whose topic the question names; otherwise say we don't know."""
+    """
+    No model: answer only from evidence whose topic the question names, or
+    from a team note that speaks to it; otherwise say we don't know.
+    """
     q = question.lower()
     contact = [e for e in evidence if e.topic == "contact"]
+    notes = _matching_notes(question, evidence)
+    if notes:
+        return AnswerResult(answer=" ".join(e.text for e in notes)[:600], evidence_ids=[e.id for e in notes],
+                            answerable=True, confidence="medium", meta=LLMMeta(provider="rules"))
     if not any(word in q for word in CANT_KNOW):
         topics = [t for t, words in ANSWER_TOPICS.items() if any(w in q for w in words)]
         used = [e for e in evidence if e.topic in topics]

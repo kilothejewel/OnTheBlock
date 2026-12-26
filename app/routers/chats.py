@@ -31,6 +31,7 @@ from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import get_actor
 from app.models.chat import BriefVersion, Chat, ChatMessage, PlanVersion, UnansweredQuestion
+from app.models.place_note import PlaceNote
 from app.models.place import Place
 from app.models.user import User
 from app.schemas.brief import Brief, readable_errors, today_in
@@ -327,8 +328,9 @@ class _Turn:
             row = self.db.get(Place, stop.catalogue_place_id) if stop.catalogue_place_id else None
             place = PlaceCandidate.of(row) if row else pool.get(stop.title)
             cost = Cost(stop.cost_min, stop.cost_max, stop.cost_basis or "unknown")
+            notes = [n.text for n in self.db.query(PlaceNote).filter_by(place_id=row.id).order_by(PlaceNote.id.desc()).limit(5)] if row else []
             out.append(PlaceInPlan(index=i, name=place.name if place else stop.title, place=place, cost=cost,
-                                   slot_kind=stop.slot_kind, start_time=stop.start_time))
+                                   slot_kind=stop.slot_kind, start_time=stop.start_time, notes=notes))
         return out
 
     def _live_allowed(self) -> bool:
