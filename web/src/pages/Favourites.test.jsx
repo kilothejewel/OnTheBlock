@@ -78,7 +78,8 @@ describe('Favorites', () => {
       'POST /me/favourites': [201, { ...CATALOGUE_FAV, id: 3, place_id: 9, google_place_id: null, name: 'Bootlegger Coffee' }],
     });
     render(<MemoryRouter initialEntries={['/discover']}><App initialSession={SIGNED_IN} /></MemoryRouter>);
-    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'coffee' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Search places' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'coffee' } });
     fireEvent.submit(screen.getByRole('search'));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add Bootlegger Coffee to Favorites' }));

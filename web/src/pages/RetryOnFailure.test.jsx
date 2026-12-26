@@ -82,7 +82,8 @@ describe('a failure that can be retried', () => {
     });
     renderAt('/discover');
 
-    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'cafes' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Search places' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'cafes' } });
     fireEvent.submit(screen.getByRole('search'));
     expect((await screen.findByRole('alert')).textContent).toContain(message);
 

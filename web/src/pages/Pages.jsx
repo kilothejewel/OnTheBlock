@@ -14,6 +14,8 @@ export function DiscoverPage() {
   const { savedHotspots, toggleSaveHotspot } = useLibrary();
   const requireSignIn = useRequireSignIn();
   const { noteEngagement } = useAccountPrompt();
+  // The feed is open to everyone (#190), so it doesn't start a guest session.
+  const { api } = useSession();
   // Discover searches our own places catalogue (#128), so guests can search; saving needs an account.
   const searchNow = (query) => {
     noteEngagement();
@@ -21,11 +23,12 @@ export function DiscoverPage() {
   };
   return (
     <DiscoverView
+      api={api}
       city={planning.city}
       searchQuery={planning.searchQuery}
       setSearchQuery={planning.setSearchQuery}
       onSearch={(e) => { if (e) e.preventDefault(); searchNow(); }}
-      onPickCategory={(category) => { planning.setSearchQuery(category); searchNow(category); }}
+      onClearSearch={planning.clearSearch}
       searchLoading={planning.searchLoading}
       searchError={planning.searchError}
       onRetry={() => planning.search()}

@@ -1005,6 +1005,104 @@
         }
       }
     },
+    "/api/v1/cities/{slug}/feed": {
+      "get": {
+        "tags": [
+          "cities"
+        ],
+        "summary": "City Feed",
+        "description": "The Discover feed (#190): the city's places as tiles, best first and mixed\nacross categories, a page at a time. Pass `next_cursor` back as `cursor` for\nthe next page. Hidden places never appear. No Google call; open to everyone.\nWithout a Google key it shows the city's Demo places (`demo: true`).",
+        "operationId": "city_feed_api_v1_cities__slug__feed_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "food",
+                    "coffee",
+                    "drinks",
+                    "nightlife",
+                    "outdoors",
+                    "culture",
+                    "markets",
+                    "wine"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "default": 24,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/discover": {
       "get": {
         "tags": [
@@ -3420,6 +3518,171 @@
         },
         "type": "object",
         "title": "FavouriteUpdate"
+      },
+      "Feed": {
+        "properties": {
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/FeedTile"
+            },
+            "type": "array",
+            "title": "Tiles"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/FeedCategory"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "tiles",
+          "categories"
+        ],
+        "title": "Feed"
+      },
+      "FeedCategory": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "FeedCategory"
+      },
+      "FeedTile": {
+        "properties": {
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
+          "google_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Place Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "types": {
+            "type": "string",
+            "title": "Types",
+            "default": ""
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interests",
+            "default": []
+          },
+          "featured": {
+            "type": "boolean",
+            "title": "Featured",
+            "default": false
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "maps_url": {
+            "type": "string",
+            "title": "Maps Url"
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "category",
+          "maps_url"
+        ],
+        "title": "FeedTile",
+        "description": "One Discover tile (#190): our catalogue's fields only, no Google data."
       },
       "GuestRequest": {
         "properties": {

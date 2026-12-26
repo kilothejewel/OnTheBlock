@@ -423,6 +423,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cities/{slug}/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * City Feed
+         * @description The Discover feed (#190): the city's places as tiles, best first and mixed
+         *     across categories, a page at a time. Pass `next_cursor` back as `cursor` for
+         *     the next page. Hidden places never appear. No Google call; open to everyone.
+         *     Without a Google key it shows the city's Demo places (`demo: true`).
+         */
+        get: operations["city_feed_api_v1_cities__slug__feed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover": {
         parameters: {
             query?: never;
@@ -1306,6 +1329,71 @@ export interface components {
             note?: string | null;
             /** Visited */
             visited?: boolean | null;
+        };
+        /** Feed */
+        Feed: {
+            /** Tiles */
+            tiles: components["schemas"]["FeedTile"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /** Categories */
+            categories: components["schemas"]["FeedCategory"][];
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
+        };
+        /** FeedCategory */
+        FeedCategory: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * FeedTile
+         * @description One Discover tile (#190): our catalogue's fields only, no Google data.
+         */
+        FeedTile: {
+            /** Place Id */
+            place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /** Area */
+            area?: string | null;
+            /** Category */
+            category: string;
+            /**
+             * Types
+             * @default
+             */
+            types?: string;
+            /**
+             * Interests
+             * @default []
+             */
+            interests?: string[];
+            /**
+             * Featured
+             * @default false
+             */
+            featured?: boolean;
+            /** Cover Url */
+            cover_url?: string | null;
+            /** Price Level */
+            price_level?: number | null;
+            /** Maps Url */
+            maps_url: string;
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
         };
         /** GuestRequest */
         GuestRequest: {
@@ -2565,6 +2653,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AreaOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    city_feed_api_v1_cities__slug__feed_get: {
+        parameters: {
+            query?: {
+                category?: ("food" | "coffee" | "drinks" | "nightlife" | "outdoors" | "culture" | "markets" | "wine") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feed"];
                 };
             };
             /** @description Validation Error */

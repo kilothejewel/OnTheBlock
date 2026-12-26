@@ -763,18 +763,39 @@ a.sr-only:focus {
 .search-bar .input-group { flex: 999 1 280px; }
 .search-bar .btn { flex: 1 1 auto; }
 
-.moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: clamp(112px, 30vw, 200px); gap: 8px; margin-top: 16px; }
-.mood { position: relative; overflow: hidden; border-radius: 20px; color: var(--text); }
-.mood:first-child { grid-area: span 2 / span 2; }
-.mood:last-child { grid-column: span 2; }
-.mood:hover .place-art { transform: scale(1.04); }
-.mood .place-art { transition: transform 0.5s var(--ease); }
-.mood__label {
-  position: absolute; left: 8px; bottom: 8px; padding: 5px 12px;
-  border-radius: var(--radius-full); background: var(--surface);
-  font-size: 14px; line-height: 20px; font-weight: 600;
+/* The Discover feed (#191): 3 columns on phones, 4 on tablets, 5 on wide screens;
+   a featured place gets a tall tile. */
+.feed-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.feed-chips { flex: 1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.feed-chips::-webkit-scrollbar { display: none; }
+.feed-chips .chip { flex-shrink: 0; }
+.feed-toolbar__search { flex-shrink: 0; }
+.feed-grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense;
+  grid-auto-rows: clamp(112px, 31vw, 220px); gap: 6px;
 }
-.mood:first-child .mood__label { font-size: 17px; line-height: 24px; }
+@media (min-width: 768px) { .feed-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 200px; gap: 10px; } }
+@media (min-width: 1200px) { .feed-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.feed-tile { position: relative; overflow: hidden; border-radius: 14px; content-visibility: auto; contain-intrinsic-size: auto 200px; }
+.feed-tile--tall { grid-row: span 2; }
+.feed-tile__button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.feed-tile__button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.feed-tile .place-art, .feed-tile__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--ease); }
+.feed-tile__button:hover .place-art, .feed-tile__button:hover .feed-tile__img { transform: scale(1.04); }
+.feed-tile__label {
+  position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; flex-direction: column;
+  padding: 5px 9px; border-radius: 10px; background: var(--surface);
+}
+.feed-tile__name { font-size: 13px; line-height: 17px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.feed-tile__where { font-size: 12px; line-height: 16px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-tile__badge { position: absolute; top: 8px; left: 8px; }
+.feed-end { display: flex; justify-content: center; padding: 24px 0; min-height: 72px; }
+.feed-empty { padding: 24px 0; }
+.place-sheet { position: relative; padding: 0; overflow: auto; }
+.place-sheet__head { display: flex; justify-content: flex-end; padding: 8px 8px 0; }
+.place-sheet .place-card { box-shadow: none; border: 0; }
+@media (prefers-reduced-motion: reduce) { .feed-tile .place-art, .feed-tile__img { transition: none; } }
 
 .results-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 

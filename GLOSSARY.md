@@ -74,6 +74,10 @@ _Avoid_: Spot, venue, location
 A Place a user has chosen to keep, with an optional private note and a Been here mark (called a Saved place until Dec 2026). In code: `favourite` (table `favourites`, `/me/favourites`); `/hotspots` is a deprecated alias.
 _Avoid_: Saved place, Hotspot
 
+**Discover feed**:
+A city's Places as a grid of picture tiles on Discover, best first and mixed across categories, narrowed by a category chip. A **featured** Place gets a tall tile near the top; a **hidden** Place never appears. In code: `GET /cities/{slug}/feed`, `places.featured`, `places.hidden`.
+_Avoid_: Explore page, timeline
+
 ## Access
 
 **Guest**:
