@@ -129,6 +129,8 @@ class Settings(BaseSettings):
     BREAKER_WINDOW_SECONDS: float = 60
     BREAKER_COOLDOWN_SECONDS: float = 60
     ADMIN_EMAILS: List[str] = []  # accounts that may read /admin/status (#115)
+    # Where "unsafe" Stop feedback is sent (#109): a Slack incoming webhook URL. Empty: logged only.
+    FEEDBACK_WEBHOOK_URL: str = ""
     # Chat abuse limits (#116), per user (a guest counts as one)
     MESSAGES_PER_CHAT: int = 30
     MESSAGES_PER_USER_PER_DAY: int = 40  # over all of a user's chats, per UTC day

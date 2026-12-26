@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.chat import Chat
+from app.models.feedback import PlanFeedback
 from app.models.plan_quota import PlanQuotaUsage
 from app.models.user import User
 from app.services.quota import Quota, quota as app_quota
@@ -53,6 +54,7 @@ def remove_idle_guests(db: Session, now: Optional[datetime] = None, limit: int =
         .all()
     )
     for user in idle:
+        db.query(PlanFeedback).filter(PlanFeedback.user_id == user.id).delete(synchronize_session=False)
         db.delete(user)
     db.commit()
     return len(idle)
@@ -99,6 +101,7 @@ def claim_by_login(db: Session, guest: User, account: User) -> int:
     chats = db.query(Chat).filter(Chat.user_id == guest.id).all()
     for chat in chats:
         chat.user_id = account.id
+    db.query(PlanFeedback).filter(PlanFeedback.user_id == guest.id).update({"user_id": account.id}, synchronize_session=False)
     db.flush()
     _move_plan_counts(db, guest, account)
     db.flush()

@@ -10,5 +10,6 @@ from app.models.city_request import CityRequest
 from app.models.refresh_token import RefreshToken
 from app.models.audit_log import AuditLog
 from app.models.report import Report
+from app.models.feedback import PlanFeedback
 
-__all__ = ["Base", "User", "Favourite", "Itinerary", "QuotaUsage", "PlanQuotaUsage", "Place", "Chat", "ChatMessage", "BriefVersion", "PlanVersion", "PlanTrace", "UnansweredQuestion", "CityRequest", "RefreshToken", "AuditLog", "Report"]
+__all__ = ["Base", "User", "Favourite", "Itinerary", "QuotaUsage", "PlanQuotaUsage", "Place", "Chat", "ChatMessage", "BriefVersion", "PlanVersion", "PlanTrace", "UnansweredQuestion", "CityRequest", "RefreshToken", "AuditLog", "Report", "PlanFeedback"]

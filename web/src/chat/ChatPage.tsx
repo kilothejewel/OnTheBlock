@@ -1,6 +1,6 @@
 // The chat planner page (#103): chat on one side, the live Plan on the other.
 // On a phone the chat comes first and the Plan is a bottom sheet that opens when it's ready.
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router';
 import {
   ArrowUpRight, Car, CarTaxiFront, ChevronDown, ChevronUp, ExternalLink, Footprints, Globe, MapPin, MessageCircleQuestion, Phone, RotateCcw,
@@ -12,8 +12,10 @@ import { cityBySlug, useCities } from '../lib/cities';
 import { useAccountPrompt, useLibrary, useLook, usePlanning, useSession } from '../state/contexts';
 import { basisLabel, breakdown, closeToBudget, money, overBudget, range, total, totalLine } from './money';
 import PlanningScene from './PlanningScene';
+import Feedback from './Feedback';
+import { useFeedback } from './feedbackApi';
 import { planningStep } from './planningSteps';
-import type { Chip, Leg, Stop } from './types';
+import type { Chip, Feedback as SavedFeedback, Leg, Stop } from './types';
 import { type Action, type Line, type Source, chipMessage, useChat } from './useChat';
 
 export const ASK_HINT = 'Ask me anything about these places';
@@ -192,7 +194,7 @@ function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function StopCard({ stop, currency, demo = false }: { stop: Stop; currency: string; demo?: boolean }) {
+function StopCard({ stop, currency, demo = false, feedback }: { stop: Stop; currency: string; demo?: boolean; feedback?: ReactNode }) {
   const [showBasis, setShowBasis] = useState(false);
   const cost = range(stop.cost_min, stop.cost_max, currency);
   return (
@@ -221,6 +223,7 @@ function StopCard({ stop, currency, demo = false }: { stop: Stop; currency: stri
         {stop.sources?.map((s) => (
           <p key={s.url} className="stop__source">Source: <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> ({s.licence})</p>
         ))}
+        {feedback}
       </div>
     </li>
   );
@@ -251,6 +254,8 @@ export default function ChatPage() {
     requireAccount(() => undefined, 'Create a free account to keep this plan in History.')();
   }, [requireAccount]);
   const chat = useChat({ city: citySlug, getToken, onAccountRequired });
+  const planVersionId = chat.plan?.plan_version_id;
+  const feedback = useFeedback(api, planVersionId);
 
   const currency = chat.plan?.currency || city?.currency || 'ZAR';
   const budget = perPerson(chat.brief);
@@ -406,10 +411,19 @@ export default function ChatPage() {
             {chat.demo && <p className="chat-note">Demo: sample places, not checked live.</p>}
             <ol className="timeline">
               {chat.stops.map((stop) => (
-                <StopAndLeg key={`${stop.index}-${stop.name}`} stop={stop} currency={currency} demo={chat.demo} />
+                <StopAndLeg key={`${stop.index}-${stop.name}`} stop={stop} currency={currency} demo={chat.demo}
+                  feedback={planVersionId && (
+                    <Feedback key={`${planVersionId}-${stop.index}`} label={stop.name} saved={feedback.byStop[stop.index] as SavedFeedback | undefined}
+                      onGive={(rating, reasons, note) => feedback.give(stop.index, rating, reasons, note)}
+                      onWithdraw={() => feedback.withdraw(stop.index)} />
+                  )} />
               ))}
             </ol>
             {chat.plan?.notes?.map((n) => <p key={n} className="plan-panel__note">{n}</p>)}
+            {planVersionId && !chat.busy && (
+              <Feedback key={planVersionId} whole label="this plan" saved={feedback.byStop[0]}
+                onGive={(rating, reasons, note) => feedback.give(0, rating, reasons, note)} onWithdraw={() => feedback.withdraw(0)} />
+            )}
             {chat.stops.length > 0 && !chat.demo && <GoogleAttribution className="plan-panel__attribution" />}
             {chat.plan && !confirmed && (
               <button type="button" className="btn btn--primary plan-panel__save" disabled={chat.busy}
@@ -453,10 +467,10 @@ function BudgetBar({ stops, budget, currency }: { stops: Stop[]; budget: number 
   );
 }
 
-function StopAndLeg({ stop, currency, demo }: { stop: Stop; currency: string; demo?: boolean }) {
+function StopAndLeg({ stop, currency, demo, feedback }: { stop: Stop; currency: string; demo?: boolean; feedback?: ReactNode }) {
   return (
     <>
-      <StopCard stop={stop} currency={currency} demo={demo} />
+      <StopCard stop={stop} currency={currency} demo={demo} feedback={feedback} />
       {stop.travel_to_next && <LegRow leg={stop.travel_to_next} currency={currency} />}
     </>
   );

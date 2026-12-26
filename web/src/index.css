@@ -1265,3 +1265,16 @@ a.sr-only:focus {
 .admin-report__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-moderate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex-basis: 100%; }
 .admin-moderate .input { flex: 1 1 200px; min-height: 32px; }
+
+/* Feedback on Stops and Plans (#109) */
+.feedback { margin-top: 8px; }
+.feedback--whole { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.feedback__row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.feedback__ask { font-size: 0.8125rem; color: var(--text-2); margin-right: 2px; }
+.feedback__thumb { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); cursor: pointer; }
+.feedback__thumb[aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
+.feedback__thumb:disabled { opacity: 0.6; cursor: default; }
+.feedback__thanks { font-size: 0.8125rem; color: var(--text-2); }
+.feedback__why { margin-top: 8px; display: grid; gap: 8px; }
+.feedback__note .input { width: 100%; }
+.feedback__buttons { display: flex; gap: 8px; }
