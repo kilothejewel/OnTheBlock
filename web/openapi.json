@@ -4407,6 +4407,7 @@
                 "type": "string",
                 "enum": [
                   "fee_table",
+                  "venue_menu",
                   "google_price_range",
                   "google_price_level",
                   "category_band",

@@ -6,7 +6,7 @@ from pydantic_core import PydanticCustomError
 
 from app.core.errors import GONE
 
-CostBasis = Literal["fee_table", "google_price_range", "google_price_level", "category_band", "default", "beta_estimate", "unknown"]
+CostBasis = Literal["fee_table", "venue_menu", "google_price_range", "google_price_level", "category_band", "default", "beta_estimate", "unknown"]
 
 
 class Stop(BaseModel):

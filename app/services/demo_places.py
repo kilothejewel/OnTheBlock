@@ -40,7 +40,6 @@ DEMO_PLACES: Dict[str, List[tuple]] = {
     "cape-town": [
         ("Truth Coffee Roasting", "City Bowl", "cafe", 2, "cafe, coffee_shop"),
         ("Jason Bakery", "Bree Street", "cafe", 1, "bakery, cafe"),
-        ("Mzoli's Place", "Gugulethu", "food", 1, "barbecue_restaurant, restaurant"),
         ("Kloof Street House", "Gardens", "food", 2, "restaurant"),
         # Mid-range, so a R1,000 day doesn't land on a fine-dining tasting menu.
         ("Jonkershuis at Groot Constantia", "Constantia", "food", 2, "restaurant, winery"),
@@ -51,7 +50,8 @@ DEMO_PLACES: Dict[str, List[tuple]] = {
         ("Tjing Tjing Rooftop Bar", "City Bowl", "nightlife", 2, "bar, rooftop"),
         ("Bootlegger Coffee Company", "Sea Point", "cafe", 1, "cafe, coffee_shop"),
         ("Mojo Market", "Sea Point", "food", 1, "market, food"),
-        ("V&A Food Market", "V&A Waterfront", "food", 1, "market, food"),
+        # The V&A Food Market's space is now Time Out Market Cape Town.
+        ("Time Out Market Cape Town", "V&A Waterfront", "food", 1, "market, food"),
         ("Harbour House", "Kalk Bay", "food", 3, "seafood_restaurant, restaurant"),
         ("Table Mountain Aerial Cableway", "Table Mountain", "outdoor", None, "tourist_attraction"),
         ("Lion's Head", "Lion's Head", "outdoor", None, "hiking_area"),
@@ -60,7 +60,6 @@ DEMO_PLACES: Dict[str, List[tuple]] = {
         ("Iziko South African Museum", "City Bowl", "art", None, "museum"),
         # Night out in Areas marked night_safe (app/data/areas/cape-town.yaml), so
         # "nature by day, clubbing at night" keeps its club; dinner near them.
-        ("Shimmy Beach Club", "V&A Waterfront", "nightlife", 3, "night_club, bar"),
         ("Café Caprice", "Camps Bay", "nightlife", 2, "bar, night_club"),
         ("Grand Africa Café & Beach", "V&A Waterfront", "food", 3, "restaurant, bar"),
         ("The Hussar Grill Camps Bay", "Camps Bay", "food", 2, "steak_house, restaurant"),

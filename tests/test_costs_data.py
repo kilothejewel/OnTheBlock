@@ -62,6 +62,17 @@ def test_every_fee_has_a_source_and_a_price_only_with_a_recent_date():
             assert recent(fee["checked_on"]), f"{fee['key']}: a price needs a checked_on date"
 
 
+def test_every_venue_price_comes_from_its_menu_with_a_recent_date():
+    for venue in load("cape-town.yaml").get("venues", []):
+        assert venue["source_url"].startswith("https://"), venue["key"]
+        if venue.get("per_person") is None:
+            assert venue.get("todo"), f"{venue['key']}: an unknown price needs a TODO"
+        else:
+            low, high = venue["per_person"]
+            assert 0 <= low <= high, venue["key"]
+            assert recent(venue["checked_on"]), f"{venue['key']}: a price needs a checked_on date"
+
+
 @pytest.mark.parametrize("section", SECTIONS)
 def test_sections_have_amounts_only_with_a_source_and_date(section):
     rows = load("cape-town.yaml")[section]

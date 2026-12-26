@@ -1675,7 +1675,7 @@ export interface components {
              * Cost Basis
              * @description Where the range came from (#96). beta_estimate: a rough estimate; unknown: price not confirmed
              */
-            cost_basis?: ("fee_table" | "google_price_range" | "google_price_level" | "category_band" | "default" | "beta_estimate" | "unknown") | null;
+            cost_basis?: ("fee_table" | "venue_menu" | "google_price_range" | "google_price_level" | "category_band" | "default" | "beta_estimate" | "unknown") | null;
         } & {
             [key: string]: unknown;
         };

@@ -99,6 +99,49 @@ fees:
     source_url: https://www.sanparks.org/parks/table-mountain
     checked_on: null
 
+# Cafes, restaurants and bars, priced from the menu each venue publishes itself
+# (its own site, or the menu it keeps on its Dineplan booking page). Per person:
+# one dish (or one drink at a bar), before drinks and tip. Matched like fees.
+# A venue whose menu shows no prices (or only as images) stays out until checked.
+venues:
+  - key: jason-bakery
+    name: Jason Bakery, one breakfast or lunch dish
+    match_names: ["Jason Bakery"]
+    per_person: [90, 210]
+    notes: "Breakfast R58-R215 (eggs R88, The Bomb R98, flapjack stacks R130-R215); lunch R95-R205 (pie R90, JB Burger R200, salads R105-R205); pastries R35-R105. Drinks extra."
+    source_url: https://jasonbakery.com/pages/menu
+    checked_on: 2026-12-25
+  - key: jonkershuis-groot-constantia
+    name: Jonkershuis at Groot Constantia, one main
+    match_names: ["Jonkershuis"]
+    area: constantia
+    per_person: [180, 360]
+    notes: "Burgers R178-R192, mains R210-R348, Cape Malay curries R218-R318, estate tasting plate R358; breakfast R88-R194. Venue's Dineplan menu, last updated by the venue 20 May 2026."
+    source_url: https://account.dineplan.com/menu/0N197lsh/6588
+    checked_on: 2026-12-25
+  - key: hussar-grill-camps-bay
+    name: The Hussar Grill Camps Bay, one main
+    match_names: ["Hussar Grill Camps Bay"]
+    per_person: [190, 400]
+    notes: "Rump or sirloin from R189, fillet from R255, house specialities R198-R398, seafood R255-R325; burger from R155. Mains come with a side. Venue's Dineplan menu, last updated by the venue 19 Jan 2026."
+    source_url: https://account.dineplan.com/menu/9T2pS0KX/5893
+    checked_on: 2026-12-25
+  - key: harbour-house-kalk-bay
+    name: Harbour House Kalk Bay, one main
+    match_names: ["Harbour House"]
+    area: kalk-bay
+    per_person: [280, 440]
+    notes: "Most mains R279-R440 (seafood risotto R279, calamari R299, line fish R355-R440); cheapest R196 (gnocchi), dearest R599 (rib eye), crayfish at market price. November 2026 menu."
+    source_url: https://www.harbourhouse.co.za/wp-content/uploads/2026/12/HHKB_Food-Menu_Nov26_Web.pdf
+    checked_on: 2026-12-25
+  - key: tjing-tjing-rooftop
+    name: Tjing Tjing rooftop bar, one cocktail and a small plate
+    match_names: ["Tjing Tjing"]
+    per_person: [140, 330]
+    notes: "House cocktails R140-R165; draught and bottled beer R40-R65; bar snacks and small plates R65-R170. The rooftop menu linked from tjingtjing.co.za (dated November 2025)."
+    source_url: https://tjingtjing.co.za/2026/wp-content/uploads/2026/02/TT-Rooftop-Menu-NOV-2025-Digital-Lounge.pdf
+    checked_on: 2026-12-25
+
 # Rand per person for a Stop with a Google price level (0-4), per Slot kind:
 # [min, max], or null while still to fill in.
 price_level_bands:
