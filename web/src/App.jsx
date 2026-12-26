@@ -8,6 +8,7 @@ import { ChatHistoryPage, HistoryPage } from './pages/HistoryPage';
 import ChatPage from './chat/ChatPage';
 import DeleteAccountPage from './pages/DeleteAccountPage';
 import AdminPage from './pages/AdminPage';
+import PlacePage from './pages/PlacePage';
 
 // Every screen has a URL. / opens on the planner, and Discover and the planner
 // are open to everyone (no login wall, #126); the account screens (History,
@@ -33,6 +34,7 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/plan" replace />} />
         <Route path="discover" element={<DiscoverPage />} />
+        <Route path="places/:key" element={<PlacePage />} />
         <Route path="account/delete" element={<DeleteAccountPage />} />
         {/* Staff only (#177); everyone else gets the not-found page. The server checks every /admin route. */}
         <Route path="admin" element={<AdminPage />} />

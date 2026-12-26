@@ -10,7 +10,8 @@ from app.core.security import get_actor
 from app.models.user import User
 from typing import List
 
-from app.schemas.place import PlaceDetails, PlacePhoto
+from app.schemas.place import PlaceDetails, PlaceLive, PlacePage, PlacePhoto
+from app.services import place_page
 from app.services.places import MAX_DETAILS_IDS, PlacesError, places_service
 
 log = logging.getLogger(__name__)
@@ -62,3 +63,38 @@ async def get_place_photo(
     if photo is None or not photo.get("url"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No photo for this place.")
     return photo
+
+
+@router.get("/{key}", response_model=PlacePage)
+@limiter.limit("60/minute")
+def get_place_page(request: Request, response: Response, key: str, db: Session = Depends(get_db)):
+    """
+    A place's own page (#186): our catalogue's name, Area and category, and our
+    per-person estimate. `key` is the catalogue id, or a Demo place's mock_ id.
+    No Google call; open to everyone. 404 for an unknown or hidden place.
+    """
+    try:
+        return place_page.page(db, key)
+    except place_page.PlaceNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="We couldn't find that place.")
+
+
+@router.get("/{key}/live", response_model=PlaceLive)
+@limiter.limit("20/minute")
+async def get_place_live(
+    request: Request,
+    response: Response,
+    key: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_actor),
+):
+    """
+    Today's hours and rating for a place, asked for on a tap (#186): one live
+    check through the quota guard (#93), never stored. `confirmed` is false,
+    with a reason, when Google isn't asked (Demo data, no match, quota) or the
+    match turns out wrong or closed.
+    """
+    try:
+        return await place_page.live(db, key, pool="guests" if current_user.is_guest else "users")
+    except place_page.PlaceNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="We couldn't find that place.")

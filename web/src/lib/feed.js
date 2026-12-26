@@ -17,9 +17,32 @@ export function feedPath(city, category, cursor) {
   return `/cities/${encodeURIComponent(city)}/feed${qs ? `?${qs}` : ''}`;
 }
 
+// The path key of a tile's place page (#186): the catalogue id, else a Demo place's mock_ id.
+export function placeKey(tile) {
+  return String(tile.place_id ?? tile.google_place_id ?? tile.name);
+}
+
+// The last feed shown, kept a few minutes so Back from a place page returns
+// to the same tiles and scroll position instead of reloading from the top.
+const KEEP_MS = 5 * 60 * 1000;
+let last = null; // { key, at, state, scrollY }
+
+export function forgetFeed() {
+  last = null;
+}
+
 export function useFeed(api, city, category) {
-  const [state, setState] = useState({ tiles: [], cursor: null, done: false, loading: true, error: null, demo: false, categories: [] });
+  const memoryKey = `${city}:${category ?? ''}`;
+  const [kept] = useState(() => (last && last.key === memoryKey && Date.now() - last.at < KEEP_MS && !last.state.error ? last : null));
+  const [state, setState] = useState(() => kept?.state ?? { tiles: [], cursor: null, done: false, loading: true, error: null, demo: false, categories: [] });
   const busy = useRef(false);
+
+  useEffect(() => {
+    if (!state.loading) last = { key: memoryKey, at: Date.now(), state, scrollY: last?.key === memoryKey ? last.scrollY : 0 };
+  }, [memoryKey, state]);
+  const rememberScroll = useCallback((y) => {
+    if (last && last.key === memoryKey) last = { ...last, scrollY: y };
+  }, [memoryKey]);
 
   const load = useCallback(async (cursor) => {
     if (busy.current) return;
@@ -44,8 +67,8 @@ export function useFeed(api, city, category) {
   }, [api, city, category]);
 
   useEffect(() => {
-    load(null);
-  }, [load]);
+    if (!kept) load(null);
+  }, [kept, load]);
 
   const { cursor, done, loading, tiles } = state;
   const loadMore = useCallback(() => {
@@ -53,5 +76,5 @@ export function useFeed(api, city, category) {
   }, [cursor, done, load, loading]);
   const retry = useCallback(() => load(tiles.length ? cursor : null), [cursor, load, tiles.length]);
 
-  return { ...state, loadMore, retry };
+  return { ...state, loadMore, retry, rememberScroll, restoredScroll: kept ? kept.scrollY : null };
 }

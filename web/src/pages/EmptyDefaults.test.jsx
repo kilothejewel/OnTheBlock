@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import App from '../App';
 import { resetCities } from '../lib/cities';
+import { forgetFeed } from '../lib/feed';
 
 // A first visit shows nothing the user didn't type: no "trendy cafes", no
 // pre-picked budget, no preset interests (redesign quick fix, 2 Dec 2026).
@@ -32,6 +33,7 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
   localStorage.clear();
   resetCities();
+  forgetFeed();
 });
 
 afterEach(() => {
@@ -72,15 +74,15 @@ describe('the Discover feed (#191)', () => {
     api({ ...BASE, 'GET /cities/cape-town/feed': page([tile(1, { featured: true }), tile(2)]) });
     renderAt('/discover');
 
-    const featured = await screen.findByRole('button', { name: /Place 1/ });
+    const featured = await screen.findByRole('link', { name: /Place 1/ });
     expect(featured.closest('li').className).toContain('feed-tile--tall');
-    expect(screen.getByRole('button', { name: /Place 2/ }).closest('li').className).not.toContain('feed-tile--tall');
+    expect(screen.getByRole('link', { name: /Place 2/ }).closest('li').className).not.toContain('feed-tile--tall');
   });
 
   it('narrows to a category chip', async () => {
     const urls = api({ ...BASE, 'GET /cities/cape-town/feed': page([tile(1)]) });
     renderAt('/discover');
-    await screen.findByRole('button', { name: /Place 1/ });
+    await screen.findByRole('link', { name: /Place 1/ });
 
     fireEvent.click(screen.getByRole('button', { name: 'Coffee' }));
 
@@ -102,22 +104,22 @@ describe('the Discover feed (#191)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
 
-    expect(await screen.findByRole('button', { name: /Place 3/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Place 1/ })).toBeTruthy(); // kept, not replaced
+    expect(await screen.findByRole('link', { name: /Place 3/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Place 1/ })).toBeTruthy(); // kept, not replaced
     expect(urls.some((u) => u.endsWith('/feed?cursor=c2'))).toBe(true);
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull(); // the end
   });
 
-  it('opens a tile as the place card, without a Google photo', async () => {
-    const urls = api({ ...BASE, 'GET /cities/cape-town/feed': page([tile(1)]) });
+  it('opens a tile as its place page', async () => {
+    api({ ...BASE, 'GET /cities/cape-town/feed': page([tile(1)]) });
     renderAt('/discover');
 
-    fireEvent.click(await screen.findByRole('button', { name: /Place 1/ }));
+    expect((await screen.findByRole('link', { name: /Place 1/ })).getAttribute('href')).toBe('/places/1');
+  });
 
-    const sheet = screen.getByRole('dialog', { name: 'Place 1' });
-    expect(sheet.querySelector('a[href*="query=Place1"]')).toBeTruthy();
-    expect(urls.some((u) => u.includes('/photo'))).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+  it('keeps the chosen chip in the address', async () => {
+    api({ ...BASE, 'GET /cities/cape-town/feed': page([tile(1)]) });
+    renderAt('/discover?category=wine');
+    expect((await screen.findByRole('button', { name: 'Wine' })).getAttribute('aria-pressed')).toBe('true');
   });
 });

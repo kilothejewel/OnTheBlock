@@ -657,6 +657,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/places/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Page
+         * @description A place's own page (#186): our catalogue's name, Area and category, and our
+         *     per-person estimate. `key` is the catalogue id, or a Demo place's mock_ id.
+         *     No Google call; open to everyone. 404 for an unknown or hidden place.
+         */
+        get: operations["get_place_page_api_v1_places__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/places/{key}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Live
+         * @description Today's hours and rating for a place, asked for on a tap (#186): one live
+         *     check through the quota guard (#93), never stored. `confirmed` is false,
+         *     with a reason, when Google isn't asked (Demo data, no match, quota) or the
+         *     match turns out wrong or closed.
+         */
+        get: operations["get_place_live_api_v1_places__key__live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -1533,6 +1578,98 @@ export interface components {
             source: "google" | "catalogue" | "demo" | "unknown";
             /** Details Available */
             details_available: boolean;
+        };
+        /**
+         * PlaceLive
+         * @description What Google says right now about a place (#93), asked for on a tap. Never stored.
+         */
+        PlaceLive: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Reason */
+            reason?: ("no_key" | "not_matched" | "quota" | "cap" | "error" | "wrong_match" | "closed") | null;
+            /** Open Now */
+            open_now?: boolean | null;
+            /**
+             * Hours
+             * @default []
+             */
+            hours?: string[];
+            /** Rating */
+            rating?: number | null;
+            /** User Rating Count */
+            user_rating_count?: number | null;
+            /** Phone */
+            phone?: string | null;
+            /** Website */
+            website?: string | null;
+            /** Maps Url */
+            maps_url?: string | null;
+        };
+        /**
+         * PlacePage
+         * @description A place's own page (#186): our catalogue's fields and our price estimate,
+         *     never Google's. Hours and rating come from `PlaceLive`, only when asked.
+         */
+        PlacePage: {
+            /** Key */
+            key: string;
+            /** Place Id */
+            place_id?: number | null;
+            /** Google Place Id */
+            google_place_id?: string | null;
+            /** Name */
+            name: string;
+            /** City */
+            city: string;
+            /** City Name */
+            city_name: string;
+            /** Area */
+            area?: string | null;
+            /** Area Name */
+            area_name?: string | null;
+            /** Address */
+            address: string;
+            /** Category */
+            category?: string | null;
+            /**
+             * Types
+             * @default []
+             */
+            types?: string[];
+            /**
+             * Interests
+             * @default []
+             */
+            interests?: string[];
+            /** Price Min */
+            price_min?: number | null;
+            /** Price Max */
+            price_max?: number | null;
+            /** Price Basis */
+            price_basis?: string | null;
+            /** Currency */
+            currency: string;
+            /** Why Go */
+            why_go?: string | null;
+            /** Why Go Credit */
+            why_go_credit?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
+            /** Website */
+            website?: string | null;
+            /** Maps Url */
+            maps_url: string;
+            /**
+             * Featured
+             * @default false
+             */
+            featured?: boolean;
+            /**
+             * Demo
+             * @default false
+             */
+            demo?: boolean;
         };
         /** PlacePhoto */
         PlacePhoto: {
@@ -3152,6 +3289,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlacePhoto"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_place_page_api_v1_places__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_place_live_api_v1_places__key__live_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceLive"];
                 };
             };
             /** @description Validation Error */
