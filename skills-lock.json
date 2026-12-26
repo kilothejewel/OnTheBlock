@@ -1,0 +1,117 @@
+{
+  "skills": {
+    "netlify-access-control": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "ba659d3bbaeaf201e5102efac74630ed24765c0ecc81cdf90d961fd31800afe6",
+      "skillPath": "skills/netlify-access-control/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-agent-runner": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "2742e26c6e5189b3506ebae848de682417b0318ebe901ccb4848b236eb453a2c",
+      "skillPath": "skills/netlify-agent-runner/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-ai-gateway": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "0beca873f68ada06ca20ba6cf133dd16f93bb9b8bc0a6e98b967153342fd4b8d",
+      "skillPath": "skills/netlify-ai-gateway/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-blobs": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "19ff85b627f6d5d167b7d427391e216d3ad7bf3cb9bdff21ab9ef586bd7696a2",
+      "skillPath": "skills/netlify-blobs/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-caching": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "5ac61534940693fe36b96f0720e9651c07fcb8acc227712c416783b6e04e8de9",
+      "skillPath": "skills/netlify-caching/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-config": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "051768f439097309a46a8b60a665ceff3e6af10be47b142798cef9a53bea9b91",
+      "skillPath": "skills/netlify-config/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-database": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "7424c1f9e88c591013cc157d28042e62e24b848161b83201a44f2f3ef334d224",
+      "skillPath": "skills/netlify-database/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-deploy": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "f969b9abe04ed1a5a0a2eb1c142533d84eb8c18491dc5e4329de94a421c6ea23",
+      "skillPath": "skills/netlify-deploy/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-edge-functions": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "33348e43f59e0025da7d2bfc8f1438f4e6ef2892596be8602e2f4c13020f494c",
+      "skillPath": "skills/netlify-edge-functions/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-forms": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "1c9cf2b994ac9b50c5c5370cb3e3a9368713bfc734a3e03032cdc87ebf61187b",
+      "skillPath": "skills/netlify-forms/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-frameworks": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "99f9126a210dba3008a61d20657f7b21e80795138aac2948aa8d4ad03432bb46",
+      "skillPath": "skills/netlify-frameworks/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-functions": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "5efa9a5487f6423eb487e67ea2f9ed17f6c74650a9a62913a16591080a55dc85",
+      "skillPath": "skills/netlify-functions/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-identity": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "4d2c374c06ed5c560fa7f847b8b1842e841ad72bb527182a04fdfcc3fb596e0e",
+      "skillPath": "skills/netlify-identity/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-image-cdn": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "d641a64111b153e192656786d25de30bf5e7ba0213f9ff8bbcfafa60e5b4028b",
+      "skillPath": "skills/netlify-image-cdn/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-mcp-servers": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "04a9da9a2a4f5ac5a0aaf31a365afc5d55d226f98fbb1675cf38341ba3b5a44a",
+      "skillPath": "skills/netlify-mcp-servers/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    },
+    "netlify-server": {
+      "commit": "ad0f24fd0e373f67a7db9d28b9dea81c6ca67aa6",
+      "computedHash": "e2525fc8ab36438d9edfefd9d74ebd0f50fc6dd68fd9b34c25ade1616215f150",
+      "skillPath": "skills/netlify-server/SKILL.md",
+      "source": "netlify/context-and-tools",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
