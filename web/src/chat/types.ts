@@ -7,6 +7,7 @@ export type ChatDetail = Schemas['ChatDetail'];
 export type MessageIn = Schemas['MessageIn'];
 export type Stop = Schemas['StopOut'];
 export type Leg = Schemas['LegOut'];
+export type Feedback = Schemas['FeedbackOut'];
 export type Chip = Schemas['ChipOut'];
 export type StoredPlan = Schemas['PlanVersionData'];
 

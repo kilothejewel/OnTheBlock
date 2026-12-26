@@ -21,6 +21,7 @@ from app.routers.hotspots import router as hotspots_router
 from app.routers.itineraries import router as itineraries_router
 from app.routers.places import router as places_router
 from app.routers.reports import router as reports_router
+from app.routers.feedback import router as feedback_router
 
 configure_logging(settings.LOG_FORMAT, settings.LOG_LEVEL)
 configure_error_tracking(settings.SENTRY_DSN, settings.SENTRY_ENVIRONMENT)
@@ -78,6 +79,7 @@ app.include_router(hotspots_router, prefix=settings.API_V1_STR)
 app.include_router(itineraries_router, prefix=settings.API_V1_STR)
 app.include_router(places_router, prefix=settings.API_V1_STR)
 app.include_router(reports_router, prefix=settings.API_V1_STR)
+app.include_router(feedback_router, prefix=settings.API_V1_STR)
 
 @app.get("/")
 def read_root():
